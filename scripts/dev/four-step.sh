@@ -16,12 +16,16 @@
 # 默认非 0（不得作为 D-09 证据）。--allow-partial 仅供本地调试，显式标
 # NOT valid D-09 evidence。
 #
+# M1-S7 / DES-008：`--ci` 为 CI gate 模式——禁止 --skip-build/--allow-partial，
+# 任何跳步直接非 0；Step1 构建后断言 ext4 存在；Step2 交叉编译 yp-demo
+# （build-demo.sh）并把 --binary 指向该产物，缺 binary 即失败。
+#
 # 用法：
 #   four-step.sh [--target qemu] [--workdir <dir>] [--skip-build]
 #                [--kas-config <yml1:yml2>] [--sdk-env <file>]
 #                [--image <ext4>] [--binary <host-bin>]
 #                [--break <sym>] [--remote-bin <path>] [--port <n>]
-#                [--allow-partial]
+#                [--allow-partial] [--ci]
 # 退出：0=四步全过（或 --allow-partial 的部分运行）；1=某步失败或部分运行未授权；2=参数/环境错误。
 set -uo pipefail
 
@@ -31,6 +35,7 @@ TARGET="qemu"
 WORKDIR=""
 SKIP_BUILD=0
 ALLOW_PARTIAL=0
+CI_MODE=0
 KAS_CONFIG=""
 SDK_ENV=""
 IMAGE=""
@@ -51,6 +56,7 @@ usage() {
   echo "  --remote-bin <p>    Step4 目标机二进制路径（默认 /usr/bin/yp-demo）"
   echo "  --port <n>          SSH hostfwd 端口（默认 2222；gdbserver 端口固定 5678）"
   echo "  --allow-partial     允许跳过步骤仍 rc=0（仅本地调试；显式 NOT D-09 evidence）"
+  echo "  --ci                CI gate 模式：禁止跳步；Step1 断言 ext4；Step2 build-demo"
 }
 
 while [ $# -gt 0 ]; do
@@ -59,6 +65,7 @@ while [ $# -gt 0 ]; do
     --workdir) WORKDIR="${2:-}"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --allow-partial) ALLOW_PARTIAL=1; shift ;;
+    --ci) CI_MODE=1; shift ;;
     --kas-config) KAS_CONFIG="${2:-}"; shift 2 ;;
     --sdk-env) SDK_ENV="${2:-}"; shift 2 ;;
     --image) IMAGE="${2:-}"; shift 2 ;;
@@ -76,7 +83,13 @@ done
 mkdir -p "$WORKDIR" || { echo "FOUR_STEP_FAIL cannot create workdir" >&2; exit 2; }
 [ -n "$KAS_CONFIG" ] || KAS_CONFIG="kas/yp.yml:kas/editions/dev.yml"
 
-echo "FOUR_STEP_CONFIG target=$TARGET workdir=$WORKDIR skip_build=$SKIP_BUILD"
+# DES-008 CI gate：禁止任何跳步捷径；缺 image/binary 也是硬失败（下面各自断言）。
+if [ "$CI_MODE" -eq 1 ]; then
+  [ "$SKIP_BUILD" -eq 0 ] || { echo "FOUR_STEP_FAIL reason=--ci forbids --skip-build" >&2; exit 2; }
+  [ "$ALLOW_PARTIAL" -eq 0 ] || { echo "FOUR_STEP_FAIL reason=--ci forbids --allow-partial" >&2; exit 2; }
+fi
+
+echo "FOUR_STEP_CONFIG target=$TARGET workdir=$WORKDIR skip_build=$SKIP_BUILD ci_mode=$CI_MODE"
 echo "DEVSHELL_UNVERIFIED interactive devshell not run in CI/this script (plan §3)"
 
 failed_step=""
@@ -104,13 +117,29 @@ mark_skipped() {
 if [ "$SKIP_BUILD" -eq 1 ]; then
   mark_skipped 1 build "--skip-build; reuse existing image"
 else
-  STEP1_CMD="timeout 900 kas build '$KAS_CONFIG' --target yp-image-dev > '$WORKDIR/step1-build.log' 2>&1"
+  # DES-008 CI gate：4c hosted 增量构建给 3600s；本地默认 900s。
+  STEP1_TIMEOUT=900
+  [ "$CI_MODE" -eq 1 ] && STEP1_TIMEOUT=3600
+  STEP1_CMD="timeout $STEP1_TIMEOUT kas build '$KAS_CONFIG' --target yp-image-dev > '$WORKDIR/step1-build.log' 2>&1"
+  # CI 模式：构建后断言 --image 指定的 ext4 真实存在，缺则失败（不静默跳过）。
+  if [ "$CI_MODE" -eq 1 ]; then
+    STEP1_CMD="timeout $STEP1_TIMEOUT kas build '$KAS_CONFIG' --target yp-image-dev > '$WORKDIR/step1-build.log' 2>&1 && { [ -f '$IMAGE' ] || { echo 'STEP1_ASSERT_FAIL: image missing: $IMAGE' >> '$WORKDIR/step1-build.log'; false; }; }"
+  fi
   [ "${YP_FOUR_STEP_TEST_STUB:-0}" = "1" ] && STEP1_CMD="true"
   run_step 1 build "$STEP1_CMD" || { echo "FOUR_STEP_FAIL step=$failed_step log=$WORKDIR/step1-build.log"; exit 1; }
 fi
 
 # Step 2 devtool（需 SDK env）
-if [ -n "$SDK_ENV" ] && [ -f "$SDK_ENV" ]; then
+# DES-008 CI gate：--ci 必须真正交叉编译出 --binary（build-demo.sh），
+# 即 source SDK env → devtool-smoke → build-demo --output $BINARY；
+# 缺 --sdk-env / --binary 直接硬失败，绝不 mark_skipped（跳步即非 D-09 证据）。
+if [ "$CI_MODE" -eq 1 ]; then
+  [ -n "$SDK_ENV" ] && [ -f "$SDK_ENV" ] || { echo "FOUR_STEP_FAIL step=2 reason=--ci requires valid --sdk-env" >&2; exit 2; }
+  [ -n "$BINARY" ] || { echo "FOUR_STEP_FAIL step=2 reason=--ci requires --binary (build-demo output)" >&2; exit 2; }
+  STEP2="bash -c 'source \"$SDK_ENV\" >/dev/null 2>&1 && bash scripts/dev/devtool-smoke.sh --workdir \"$WORKDIR/devtool\" && bash scripts/dev/build-demo.sh --output \"$BINARY\"' > '$WORKDIR/step2-devtool.log' 2>&1"
+  [ "${YP_FOUR_STEP_TEST_STUB:-0}" = "1" ] && STEP2="true"
+  run_step 2 devtool "$STEP2" || { echo "FOUR_STEP_FAIL step=$failed_step log=$WORKDIR/step2-devtool.log"; exit 1; }
+elif [ -n "$SDK_ENV" ] && [ -f "$SDK_ENV" ]; then
   STEP2="bash -c 'source \"$SDK_ENV\" >/dev/null 2>&1 && bash scripts/dev/devtool-smoke.sh --workdir \"$WORKDIR/devtool\"' > '$WORKDIR/step2-devtool.log' 2>&1"
   [ "${YP_FOUR_STEP_TEST_STUB:-0}" = "1" ] && STEP2="true"
   run_step 2 devtool "$STEP2" || { echo "FOUR_STEP_FAIL step=$failed_step log=$WORKDIR/step2-devtool.log"; exit 1; }
