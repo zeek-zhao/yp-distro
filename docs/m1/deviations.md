@@ -1,0 +1,11 @@
+# M1 偏离记录
+
+> PRD D 组验收中，因工具链/资源现实无法完全满足字面判据的项，逐条记录：偏离什么、为什么、实际证据与判据、影响、批准人、复核条件。审计 RV-M1-AUDIT-001 发现的三项口径缺口在此登记，配合 `m1.1` 更正版 acceptance。
+
+| # | 偏离内容 | 理由 | 实际证据与判据 | 影响 | 批准人 | 复核条件 |
+|---|---|---|---|---|---|---|
+| DEV-M1-001 | D-01 的 `recipetool` 子项未取证：eSDK 内 `recipetool --help`/`create` 均退出 1（`ERROR: This script can only be run after initialising the build environment`） | `recipetool` 依赖 tinfoil/bitbake build env（oe-core `scripts/recipetool` L36 显式校验 `BBPATH`），而 eSDK 上下文未初始化 build env，`esdk-tools/recipetool` 包装器不满足其前置 | 实测退出 1（非可用）；宿主 `quilt --version`=0.69 rc=0、`devtool add/modify/build`（S2 `DEVTOOL_SMOKE_OK`）、目标镜像工具（S1）属实；devshell/python devshell 交互式，plan §M1-S2 明确 CI 不跑 → UNVERIFIED | D-01 由"通过"改判"部分通过"；recipetool/devshell 子项 UNVERIFIED | zeek.zhao（依审计 RV-M1-AUDIT-001 §4，2026-11-28） | 若后续需在 build 环境（oe-init-build-env）内验证 `recipetool create`，或补 devshell 伪终端批处理证据，可重新取证并升级 |
+| DEV-M1-002 | D-02 的 `devtool ide-sdk` 子项本 pin `IDE_SDK_UNAVAILABLE`（RV-M1-S2 §3.4 记录 `--help` 退出非 0） | 本 pin 该子命令 `--help` 退出非 0；plan §M1-S2 明示 IDE 全链路不在本轮，仅做可用性检查 | 实测 `IDE_SDK_UNAVAILABLE`（非阻断）；eSDK 构建/安装/cross 编译、`devtool add/modify/build` 属实 | D-02 由"通过"改判"部分通过"；ide-sdk 子项 UNVERIFIED | zeek.zhao（依审计 RV-M1-AUDIT-001 §5，2026-11-28） | 若后续 pin 版本升级使 `ide-sdk --help` 可用，补可用性证据后可升级；IDE 全链路仍不在本轮范围 |
+| DEV-M1-003 | D-09 四步流程 CI 未真正执行四步 E2E：`m1-dev.yml` 的 `build-dev`/`four-step-evidence` job 只 echo 本地证据 + 语法校验，无 bitbake/deploy/gdbserver | hosted `ubuntu-latest` 无预热缓存镜像（GHCR `m1-build:latest` 匿名 token 无法获取 manifest = 不存在或私有），plan §3.4 禁止 hosted 全冷构建且不引入 self-hosted → runner 上无法真跑四步；审计 §8 明示"若 hosted 无法跑，D-09 保持未通过，不造假" | workflow 3/3 green 属实（gate 静态门禁 + 资源打印 + 语法校验）；`FOUR_STEP_OK`/`DEPLOY_OK`/`GDB_BREAKPOINT_HIT` 均为本地证据，与 CI 分列；CI 未跑任何一步 E2E | D-09 由"通过"改判"部分通过（仅 CI 框架）"；M1 出口句"四步流程在 CI 稳定通过"未达成；`m1.0` tag message 的 "four-step CI 3/3 green" 为过度结论，由 `m1.1` acceptance 更正，tag 不动 | zeek.zhao（依审计 RV-M1-AUDIT-001 §2/§8，2026-11-28） | 若后续提供可用预热缓存镜像（GHCR 发布含 sstate 的 m1 构建镜像）或获准 self-hosted 32c/128G runner，可按 plan §3.4 在 CI 真跑四步 E2E 并重做 3/3，届时 D-09 可升级；在此之前不得用框架 green 冒充 E2E |
+
+> **m1.1 更正说明（2026-11-28）**：以上三条源自审计 RV-M1-AUDIT-001，配合 `m1.1` 更正版 acceptance 与 four-step.sh/workflow 修复落地。`m1.0`（`7f771a1`）保留为历史 tag 不动，`release-m1` 仅快进到 `m1.1`；本记录不改写 S0–S5 原始证据与结论，只追加更正。D-07 bblock 仍为 P2/UNVERIFIED 不阻断 M1。
