@@ -1,14 +1,15 @@
-# YP-M1-S4 / DES-005 / D-09: CI 框架（gate / build-dev / four-step-evidence）。
-# M1-S6 / DES-007 / 审计 RV-M1-AUDIT-001 P0-1 更正：本 workflow 是 CI FRAMEWORK，
-# 不是四步 E2E。hosted runner 无预热缓存镜像（GHCR m1-build:latest 不存在），
-# plan §3.4 禁止 hosted 全冷构建且不引入 self-hosted → 不在 runner 上跑 bitbake/
-# deploy/gdbserver。build-dev/four-step-evidence job 只记录资源、校验脚本语法与
-# 引用本地证据，绝不输出 "四步流程在 CI 中通过"。D-09 因此判「部分通过（仅框架）」，
-# 不用本 workflow 的 green 冒充四步 E2E。
-# GitHub-hosted ubuntu-latest；容器（若将来真跑）不加资源限制；
-# 每次 job 打印实际 nproc/MemTotal，低于 32c/128G 标 RESOURCE_PARTIAL（plan §3.4）。
-# token 仅经 GitHub Actions 官方机制（GITHUB_TOKEN/secret），不入库。
-name: M1 dev platform (CI framework)
+# YP-M1-DES-008 / M1.2: real four-step CI E2E on GitHub-hosted ubuntu-latest.
+# D-09 evidence must come from CI actually running build -> devtool -> deploy ->
+# gdbserver inside the prewarmed GHCR image, NOT from echo'd local logs.
+#
+# Honest constraints (recorded, not hidden):
+#   - ubuntu-latest = 4 vCPU / 16 GB / 14 GB SSD (public repo), far below the
+#     32c/128G baseline -> RESOURCE_PARTIAL is printed; "full-quota" is NOT claimed.
+#   - the prewarmed image (~25G uncompressed) likely exceeds the 14G SSD; a pull
+#     or OOM failure is a REAL failure, recorded with run id + df output. We do
+#     NOT fall back to a cold build (plan §3.4) and never fake a green.
+#   - no --skip-build, no --allow-partial, no self-hosted, M0 workflow paths untouched.
+name: M1 dev platform (four-step E2E)
 
 on:
   workflow_dispatch:
@@ -44,78 +45,90 @@ jobs:
       - name: Variable drift
         run: bash scripts/check-vars.sh
       - name: Shell syntax
-        run: bash -n scripts/dev/*.sh scripts/ci/*.sh
+        run: bash -n scripts/dev/*.sh scripts/ci/*.sh scripts/m1/*.sh
+      - name: GATE_PASS
+        run: echo "GATE_PASS"
 
-  build-dev:
+  e2e:
     needs: gate
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Resource profile
-        run: |
-          echo "RUNNER nproc=$(nproc)"
-          echo "RUNNER MemTotal=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) kB"
-          if [ "$(nproc)" -lt 32 ] || [ "$(awk '/^MemTotal:/{print $2}' /proc/meminfo)" -lt $((128*1024*1024)) ]; then
-            echo "RESOURCE_PROFILE=RESOURCE_PARTIAL"
-          else
-            echo "RESOURCE_PROFILE=full-quota"
-          fi
-      - name: Pull prebuilt build container (GHCR warm cache)
-        run: |
-          # 预热缓存镜像存在则拉取；不存在不阻断（后续 build 走公开基础镜像）。
-          docker pull ghcr.io/zeek-zhao/yp-distro/m1-build:latest || echo "NOTE: no prebuilt m1 image; will use base"
-      - name: Build job framework (resource + trigger record, NOT E2E)
-        run: |
-          # 诚实口径：hosted runner 无预热缓存镜像时不跑全冷构建（plan §3.4 禁止）。
-          # 真实 dev 构建证据来自本地 build host（S1/S4 本地实测，分列归档），
-          # 本 job 只记录 runner 资源与触发状态，不冒充本地 BUILD_RC=0，也不是四步 E2E。
-          echo "CI_FRAMEWORK_ONLY_NOT_E2E"
-          echo "NO_BITBAKE_ON_RUNNER (plan §3.4: hosted no cold build, no self-hosted)"
-          echo "STEP_1 build: FRAMEWORK_ONLY (no warm sstate image -> no cold build on hosted runner)"
-          echo "LOCAL_EVIDENCE_SEPARATE: dev build BUILD_RC=0 recorded in docs/m1/reviews/RV-M1-S1.md"
-          echo "STEP_1_END build (framework, NOT E2E)"
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: m1-build-dev-log
-          path: /tmp/m1-build-dev.log
-          if-no-files-found: ignore
 
-  four-step-evidence:
-    needs: build-dev
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Resource profile
+      - name: Resource & disk profile (honest, before pull)
         run: |
-          echo "RUNNER nproc=$(nproc)"
-          echo "RUNNER MemTotal=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) kB"
+          echo "RUNNER nproc=$(nproc) MemTotal=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) kB"
+          df -h / /var/lib/docker 2>/dev/null || df -h /
           if [ "$(nproc)" -lt 32 ] || [ "$(awk '/^MemTotal:/{print $2}' /proc/meminfo)" -lt $((128*1024*1024)) ]; then
             echo "RESOURCE_PROFILE=RESOURCE_PARTIAL"
           else
             echo "RESOURCE_PROFILE=full-quota"
           fi
-      - name: Check four-step evidence (framework, NOT E2E)
+
+      - name: Login GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull prewarmed image (NO cold-build fallback)
         run: |
-          # 审计 RV-M1-AUDIT-001 P0-1 / DES-007：本 job 不执行四步，只校验脚本语法
-          # 并引用本地证据；green 只代表框架通过，不代表四步流程在 CI 中跑通。
-          echo "CI_FRAMEWORK_ONLY_NOT_E2E"
-          echo "NO_BITBAKE_NO_DEPLOY_NO_GDBSERVER_ON_RUNNER"
-          echo "STEP_2 devtool  : local evidence DEVTOOL_SMOKE_OK (S2, separate)"
-          echo "STEP_3 deploy   : local evidence DEPLOY_OK+YP_DEMO_MARKER (S3, separate)"
-          echo "STEP_4 gdbserver: local evidence GDB_BREAKPOINT_HIT+SOURCE_LINE_OK (S3, separate)"
-          echo "DEVSHELL_UNVERIFIED interactive devshell not run in CI"
-          echo "D09_STATUS=PARTIAL framework-only, NOT four-step E2E (RV-M1-AUDIT-001)"
-          bash -n scripts/dev/four-step.sh scripts/dev/deploy-target.sh scripts/dev/gdb-connect.sh
-      - name: Upload four-step logs
+          set -o pipefail
+          echo "PULL target ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2"
+          df -h /var/lib/docker 2>/dev/null || df -h /
+          if ! docker pull ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2; then
+            echo "PREWARM_PULL_FAIL: no fallback to cold build (plan §3.4); E2E job fails honestly"
+            exit 1
+          fi
+          docker image inspect ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2 \
+            --format 'PREWARM_IMAGE_BYTES={{.Size}}'
+          df -h /var/lib/docker 2>/dev/null || df -h /
+
+      - name: Copy tracked repo into container /work/repo (no ignored big dirs)
+        run: |
+          # git archive -> only tracked files; never copy ignored sstate/cache-work (F6).
+          rm -rf /tmp/repo-stage && mkdir -p /tmp/repo-stage
+          git archive HEAD | tar -x -C /tmp/repo-stage
+          docker create --name yp-e2e ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2 sleep infinity >/dev/null
+          docker start yp-e2e >/dev/null
+          docker cp /tmp/repo-stage/. yp-e2e:/work/repo/
+          docker exec yp-e2e bash -lc 'cd /work/repo && git rev-parse --short HEAD 2>/dev/null || echo NO_GIT_META; ls scripts/dev/four-step.sh'
+
+      - name: Run real four-step E2E (--ci, no skip, no partial)
+        id: e2e_run
+        run: |
+          set -o pipefail
+          docker exec yp-e2e bash -lc '
+            cd /work/repo
+            bash scripts/dev/four-step.sh --ci \
+              --target qemu \
+              --workdir /work/e2e \
+              --kas-config kas/yp.yml:kas/editions/dev.yml \
+              --sdk-env /work/yp-sdk-test/environment-setup-x86-64-v3-poky-linux \
+              --image /work/repo/build/tmp/deploy/images/qemux86-64/yp-image-dev-qemux86-64.ext4 \
+              --binary /work/e2e/yp-demo \
+              --port 2222
+          ' 2>&1 | tee /tmp/four-step-ci.log
+          grep -q 'FOUR_STEP_OK steps=1,2,3,4' /tmp/four-step-ci.log || {
+            echo "FOUR_STEP_CI_FAIL: no FOUR_STEP_OK steps=1,2,3,4 in CI run"
+            exit 1
+          }
+
+      - name: Upload step logs + serial (always)
+        if: always()
+        run: |
+          mkdir -p /tmp/e2e-logs
+          docker cp yp-e2e:/work/e2e /tmp/e2e-logs/ 2>/dev/null || echo "no /work/e2e to copy"
+          cp /tmp/four-step-ci.log /tmp/e2e-logs/ 2>/dev/null || true
+      - name: Publish artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: m1-four-step-logs
-          path: docs/m1/evidence/
-          if-no-files-found: ignore
+          name: m1-four-step-e2e-logs
+          path: /tmp/e2e-logs/
+          if-no-files-found: warn
+
+      - name: Cleanup container
+        if: always()
+        run: docker rm -f yp-e2e 2>/dev/null || true
