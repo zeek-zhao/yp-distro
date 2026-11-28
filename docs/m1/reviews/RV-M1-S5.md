@@ -46,12 +46,13 @@
 
 ## 4. 发布记录（如实）
 
-- **最终提交**：本评审所在提交（含 acceptance/traceability/RV-S5），SHA 以打 tag 时 `git rev-parse HEAD` 为准。
-- **`m1.0`**：annotated tag，指向上述最终提交；tag message 含「D 组 P1 全通过、D-05 S3E 闭环、四步 CI 3/3 green、RESOURCE_PARTIAL 口径」。
-- **`release-m1`**：从 `m1.0` 所在提交快进创建/更新，无 `--force`；与 `m1.0` 指向同一提交。
+- **最终提交**：`7f771a128b8e501faa302db66f33aa8ad417d8bc`（含 acceptance/traceability/RV-S5）。
+- **`m1.0`**：annotated tag（type=`tag`，tag 对象 `97a0cffd…`），指向 `7f771a1`；tag message 含「D 组 P1 全通过、D-05 S3E 闭环、四步 CI 3/3 green、RESOURCE_PARTIAL 口径」。
+- **`release-m1`**：新建分支，指向 `7f771a1`，与 `m1.0` 同一提交，无 `--force`。
 - **冻结**：`m0.1.3`（`300007e`）、`m0.1.1`、`m0.1`、`m0` 及之前所有 tag 不动；本轮不建 M2。
-- **CI**：`m1-dev.yml`（`feat-m1*`）按最终提交触发；D-09 的 3/3 green 基于 S4 最终提交 `9c9ea5d`（见 RV-M1-S4 §3.6），本轮 D-05-c 闭环与 S5 文档的 CI run 状态以实际查询为准（不冒充 S4 的 3/3）。
-- **push 凭据**：一次性 PAT 经临时 askpass 传递、用完即删，未写 git config/仓库、未打印 token；建议会话结束后轮换该 PAT。
+- **push（实测）**：一次性凭据经临时 askpass 推送 3 个 ref 成功——`f881748..7f771a1 feat-m1-dev-platform`、`* [new tag] m1.0`、`* [new branch] release-m1`；`git ls-remote` 复核三 ref 均指向 `7f771a1`。askpass 临时文件已删除，未写 git config/仓库、未打印 token。
+- **CI（实测，如实）**：push 触发 `m1-dev.yml` run `46143486166`（event=push，head_sha=`7f771a1`，head_branch=`feat-m1-dev-platform`），`status=completed`、`conclusion=success`，三 job `gate`/`build-dev`/`four-step` 全 `success`。这是最终提交的**单次** green；D-09 的「连续 3 次 green」判据基于 S4 最终提交 `9c9ea5d` 的 3/3（RV-M1-S4 §3.6），本轮单次不冒充 3/3，两者分列。
+- **push 凭据**：一次性 PAT，用完即删，未写 git config/仓库、未打印 token；**建议会话结束后轮换该 PAT**。
 
 ## 5. 变更记录
 
