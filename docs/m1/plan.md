@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-PLAN-001 |
-| 版本 | v0.3 |
+| 版本 | v0.4 |
 | 状态 | Approved（D 组范围、D-01 两层解释、S0 前置、资源全量使用口径已确认；S0 待执行） |
 | 责任人 | zeek.zhao |
 | 生效日期 | 2026-11-27 |
@@ -253,6 +253,8 @@ CI 要连续 **3 次** green，且四步分别有日志段；一次通过只能�
 3. CI 无 self-hosted 32c/128G，跑 GitHub-hosted；资源按 runner 实际全部使用，不预设核数/内存，低于基线才标 `RESOURCE_PARTIAL`；
 4. D-05 的 debuginfod 仍在 M1 范围内；未闭环则 D-05 不通过，M1 不宣称全 P1，留 M1.1 补。
 
+**D-05-c 闭环追记（2026-11-28，S3E / DES-006）**：debuginfod 本地服务 + minidebuginfo 注入已用 oe-core 同机制真实实测（`DEBUGINFOD_LINE_OK` + `MINIDEBUGINFO_OK` + 服务日志 `GET /buildid/<bid>/debuginfo 200`），不重建 dev 镜像（避开全量重编 OOM）。D-05-c 由 UNVERIFIED 升级 PASSED，D-05 三段（a/b/c）全部通过；本条「未闭环则…」前置条件解除，M1 可按 S5 判定全 P1（D-07 仍为 P2 不阻断）。证据：`docs/m1/design/S3E-debuginfod.md`、`docs/m1/reviews/RV-M1-S3E.md` §3、`docs/m1/evidence/debuginfod-minidebuginfo-20261128.txt`。
+
 ## 8. 变更记录
 
 | 版本 | 日期 | 变更 | 作者 |
@@ -260,3 +262,4 @@ CI 要连续 **3 次** green，且四步分别有日志段；一次通过只能�
 | v0.1 | 2026-11-27 | 建立 M1 开发者平台规划：D 组范围、S0–S5、验收矩阵、分支/tag、风险 | zeek.zhao |
 | v0.2 | 2026-11-27 | 确认 D-01 两层解释、S0 为 M1 前置、CI 使用 GitHub-hosted（无 self-hosted）；D-05 debuginfod 未闭环则 M1 不宣称全 P1 | zeek.zhao |
 | v0.3 | 2026-11-27 | 资源口径改为“机器有多少用多少、容器不加限制、记录实际值”；去掉固定 4c/16G 假设，低于 32c/128G 才标 RESOURCE_PARTIAL | zeek.zhao |
+| v0.4 | 2026-11-28 | 追记 D-05-c 闭环（S3E/DES-006）：debuginfod 本地服务 + minidebuginfo 实测 PASSED，D-05 三段全部通过，§7 第 4 条前置条件解除；S5 可判定全 P1 | zeek.zhao |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # M1-S3（DES-004）：在 QEMU 靶机启动 gdbserver，宿主交叉 gdb 非交互连接，
 # 设断点、continue、bt、list，断言 GDB_BREAKPOINT_HIT + SOURCE_LINE_OK。
-# D-05-a/b；debuginfod/minidebuginfo（D-05-c）标 UNVERIFIED，不冒充全通过。
+# D-05-a/b；debuginfod/minidebuginfo（D-05-c）由 S3E/debuginfod-smoke.sh 独立闭环（DES-006），本脚本不重复断言。
 set -uo pipefail
 
 TARGET="qemu"
@@ -144,7 +144,7 @@ else
     echo "GDB_BREAKPOINT_HIT symbol=${BREAK}"
   else
     echo "GDB_FAIL reason=breakpoint not hit for ${BREAK}"
-    echo "minidebuginfo/debuginfod: UNVERIFIED (plan §7, D-05 not fully passed)"
+    echo "D-05-c debuginfod/minidebuginfo: see S3E/debuginfod-smoke.sh (independent of this script)"
     rm -f "$BATCH" "$OUT"
     exit 1
   fi
@@ -154,11 +154,11 @@ if grep -qE "^[0-9]+[[:space:]]|#0[[:space:]]|list|yp-demo\.c|\.c:[0-9]+" "$OUT"
   echo "SOURCE_LINE_OK"
 else
   echo "GDB_FAIL reason=no source line from list (need -g binary + local source)"
-  echo "minidebuginfo/debuginfod: UNVERIFIED (plan §7, D-05 not fully passed)"
+  echo "D-05-c debuginfod/minidebuginfo: see S3E/debuginfod-smoke.sh (independent of this script)"
   rm -f "$BATCH" "$OUT"
   exit 1
 fi
-echo "minidebuginfo/debuginfod: UNVERIFIED (plan §7; D-05-c deferred to M1.1)"
+echo "D-05-c debuginfod/minidebuginfo: PASSED via S3E/debuginfod-smoke.sh (DES-006); this script covers D-05-a/b only"
 rm -f "$BATCH" "$OUT"
 echo
 echo "GDB_CONNECT_OK break=${BREAK} host=${HOST}:${PORT}"

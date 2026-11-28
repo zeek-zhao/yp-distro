@@ -20,6 +20,7 @@
 - D-05-a 远程断点命中：`gdbserver` + 宿主交叉 gdb，可跑通 → `GDB_BREAKPOINT_HIT`；
 - D-05-b 源码行定位（带 `-g` 符号）：宿主 gdb 加载带符号二进制 `list` 出源码行 → `SOURCE_LINE_OK`；
 - D-05-c 无符号表定位（`minidebuginfo` 注入 `.gnu_debugdata`）+ `debuginfod` 本地服务：依赖 `DISTRO_FEATURES` 全量重编（8G cgroup 下 S2 实测首编 3h+ 且归档 OOM），**本轮不宣称闭环，标 UNVERIFIED**，D-05 整体不宣称全通过，留 M1.1 补（符合 plan §7 第 4 条确认项）。
+  - **后续更新（2026-11-28，S3E / DES-006）**：D-05-c 已用独立本地最小 debuginfod 服务 + 手工 minidebuginfo 注入（oe-core 同机制、不重建镜像）真实闭环，证据见 `docs/m1/design/S3E-debuginfod.md`、`docs/m1/reviews/RV-M1-S3E.md` §3、`docs/m1/evidence/debuginfod-minidebuginfo-20261128.txt`。D-05-c 由 UNVERIFIED 升级 PASSED，D-05 三段全部通过；原「留 M1.1」结论由 S3E 取代。
 
 ## 2. 输入与前提（容器内 + 宿主实测，非推测）
 
@@ -148,7 +149,7 @@ bash scripts/dev/gdb-connect.sh --target qemu --break yp_demo_main \
 bash -n scripts/dev/*.sh; bash scripts/gate.sh; bash scripts/check-vars.sh
 ```
 
-**证据要求**：新 dev 镜像含 sshd 的 `debugfs` 输出；`deploy-target.sh` 原始输出（`DEPLOY_OK` + marker + scp/ssh 行）；`gdb-connect.sh` 原始输出（`GDB_BREAKPOINT_HIT` + `list` 源实行 + `Breakpoint` 行）；QEMU 命令与 hostfwd 参数、TCG 口径、实际 `nproc`/`MemTotal`；重建耗时与并发口径（`RESOURCE_PARTIAL`）。任何未跑命令在 RV 写 `UNVERIFIED`，不写「已通过」。debuginfod/minidebuginfo 必须明确标 UNVERIFIED（plan §7）。
+**证据要求**：新 dev 镜像含 sshd 的 `debugfs` 输出；`deploy-target.sh` 原始输出（`DEPLOY_OK` + marker + scp/ssh 行）；`gdb-connect.sh` 原始输出（`GDB_BREAKPOINT_HIT` + `list` 源实行 + `Breakpoint` 行）；QEMU 命令与 hostfwd 参数、TCG 口径、实际 `nproc`/`MemTotal`；重建耗时与并发口径（`RESOURCE_PARTIAL`）。任何未跑命令在 RV 写 `UNVERIFIED`，不写「已通过」。debuginfod/minidebuginfo 在 S3 本轮标 UNVERIFIED（plan §7）；**后续 S3E/DES-006 已闭环为 PASSED，见本节上方更新注记**。
 
 ## 6. 回滚
 
@@ -159,3 +160,4 @@ bash -n scripts/dev/*.sh; bash scripts/gate.sh; bash scripts/check-vars.sh
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v1.0 | 2026-11-28 | 新建 S3 deploy-target 与调试链路设计；含「dev 镜像无 sshd→补 openssh-sshd」「SSH/slirp 拓扑」「gdbserver 远程断点 + 源码行」「D-05 三层分档、debuginfod/minidebuginfo 标 UNVERIFIED 留 M1.1」的真实探测结论与失败模式 | zeek.zhao |
+| v1.1 | 2026-11-28 | 追记 D-05-c 闭环：S3E/DES-006 用本地 debuginfod 服务 + minidebuginfo 注入实测把 UNVERIFIED 升级为 PASSED（不重建镜像）；D-05 三段全部通过，见 RV-M1-S3E | zeek.zhao |

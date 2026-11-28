@@ -8,7 +8,7 @@
 | 评审人 | zeek.zhao |
 | 评审日期 | 2026-11-28 |
 | 关联 | `docs/m1/plan.md` §M1-S3 §3.1 §7；`docs/m1/design/S3-deploy-debug.md`（DES-004）；S2=`a441f91`；设计评审=`6aa1cfe`；push HEAD=`b858798` |
-| 结论 | S3 通过（Q1–Q4 + 实测）：D-03 `DEPLOY_OK`+目标机 `YP_DEMO_MARKER`；D-05-a/b `GDB_BREAKPOINT_HIT`+`SOURCE_LINE_OK`；dev 镜像重建 BUILD_RC=0（仅增量）；标注 RESOURCE_PARTIAL。D-05-c（debuginfod/minidebuginfo）如实 UNVERIFIED、留 M1.1（plan §7 第 4 条）；devshell 交互 UNVERIFIED |
+| 结论 | S3 通过（Q1–Q4 + 实测）：D-03 `DEPLOY_OK`+目标机 `YP_DEMO_MARKER`；D-05-a/b `GDB_BREAKPOINT_HIT`+`SOURCE_LINE_OK`；dev 镜像重建 BUILD_RC=0（仅增量）；标注 RESOURCE_PARTIAL。D-05-c（debuginfod/minidebuginfo）本轮如实 UNVERIFIED、留 M1.1（plan §7 第 4 条）——**后续 S3E/DES-006 已闭环为 PASSED，见 RV-M1-S3E**；devshell 交互 UNVERIFIED |
 
 ## 1. 四问自评
 
@@ -101,9 +101,11 @@ GDB_CONNECT_OK break=yp_demo_main host=127.0.0.1:5678
 - 目标侧 gdbserver 是 dev 镜像自带（D-05-a，S1 包组产物），宿主 gdb 通过 hostfwd `tcp::5678-:5678` 连接；断点命中 + `list` 源码行均为真实输出。
 - 负向：`--break no_such_symbol` → `Function "no_such_symbol" not defined.` + `GDB_FAIL reason=breakpoint not hit`（rc=1，靠 `set breakpoint pending off` 快速失败，不挂起）。
 
-### 3.5 D-05-c debuginfod/minidebuginfo（如实 UNVERIFIED）
+### 3.5 D-05-c debuginfod/minidebuginfo（本轮 UNVERIFIED；后续 S3E 已闭环）
 
 `minidebuginfo`/`debuginfod` 是 `DISTRO_FEATURES`，启用会改变全镜像 `do_package` hash → 全量重编（S2 实测首编 3h+ 且归档 xz OOM，本沙箱 8G cgroup）。按 plan §7 第 4 条确认项，本轮**不启用**、标 `UNVERIFIED`，D-05 整体不宣称全 P1，留 M1.1 补；不把 gdbserver 通过写成 D-05 全通过。DES-004 §2.3 已记录 oe-core 真实代码路径（package.bbclass:237 / package.py:888 inject_minidebuginfo / oe-debuginfod），非凭空断言。
+
+> **追记（2026-11-28，S3E / DES-006）**：D-05-c 已由后续 Stage 用「本地最小 debuginfod 服务 + 手工 minidebuginfo 注入（oe-core 同机制）」真实闭环，不重建 dev 镜像。实测 `DEBUGINFOD_LINE_OK` + `MINIDEBUGINFO_OK` + 服务日志 `GET /buildid/<bid>/debuginfo 200`，D-05-c 升级 PASSED，D-05 三段全部通过。证据见 `docs/m1/reviews/RV-M1-S3E.md` §3、`docs/m1/evidence/debuginfod-minidebuginfo-20261128.txt`。本节的「UNVERIFIED/留 M1.1」为 S3 当时真实结论，未被篡改；S3E 取代其未决状态。
 
 ### 3.6 门禁与卫生
 
@@ -124,3 +126,4 @@ S3 两个提交（`6aa1cfe` 设计评审、`b858798` 实现回填）用一次性
 | v1.0 | 2026-11-28 | 新建：S3 设计四问评审 + 设计阶段真实探测证据（dev 无 sshd→补 sshd、SSH/slirp 拓扑、gdbserver+源码行、D-05 三层分档、debuginfod/minidebuginfo 标 UNVERIFIED）；实测待回填 | zeek.zhao |
 | v1.1 | 2026-11-28 | 回填实测：dev 镜像重建 BUILD_RC=0（sshd/sftp-server/scp + 空密码 root，4 次迭代修复 B1–B4）；D-03 DEPLOY_OK+YP_DEMO_MARKER；D-05-a/b GDB_BREAKPOINT_HIT+SOURCE_LINE_OK（修复 B5 nc 消耗 accept、B6 gdb 批处理顺序）；负向路径非 0；debuginfod/minidebuginfo 标 UNVERIFIED 留 M1.1；RESOURCE_PARTIAL；S3 通过 | zeek.zhao |
 | v1.2 | 2026-11-28 | 补记 push 后 CI 状态：`a441f91..b858798` 推送成功、远端 HEAD=`b858798`、按 head_sha 查询 Actions `total_count=0`（`feat-m1-*` 不匹配 workflow 分支过滤），口径同 S0–S2，不冒充 success | zeek.zhao |
+| v1.3 | 2026-11-28 | 追记 D-05-c 后续闭环：S3E/DES-006 已把 debuginfod/minidebuginfo 由 UNVERIFIED 升级 PASSED（RV-M1-S3E §3），D-05 三段全部通过；不改写 S3 当时实测结论 | zeek.zhao |

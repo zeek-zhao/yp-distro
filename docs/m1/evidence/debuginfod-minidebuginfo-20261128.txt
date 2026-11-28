@@ -1,0 +1,56 @@
+=== build (container) ===
+BUILD_ID=b998009f61f33645c86f53537459f0f9acb21213
+--- readelf -S: stripped (no debug) ---
+0
+0
+--- readelf -S: minidebug (.gnu_debugdata) ---
+  [28] .gnu_debugdata    PROGBITS         0000000000000000  0000303d
+=== debuginfod-find ===
+/work/d05c/gdbcache-host/b998009f61f33645c86f53537459f0f9acb21213/debuginfo
+=== gdb three segments ===
+All functions matching regular expression "yp_demo_main":
+Function "yp_demo_main" not defined.
+All functions matching regular expression "yp_demo_main":
+
+Non-debugging symbols:
+0x0000000000001149  yp_demo_main
+Symbol "yp_demo_main" is at 0x1149 in a file compiled without debugging.
+Downloading separate debug info for /tmp/d05c-host.O5X9Da/yp-demo-stripped...
+Line 2 of "yp-demo.c" starts at address 0x1149 <yp_demo_main> and ends at 0x1151 <yp_demo_main+8>.
+1	#include <stdio.h>
+2	int yp_demo_main(void) {
+3	    printf("YP_DEMO_MARKER\n");
+4	    return 0;
+5	}
+6	int main(void) { return yp_demo_main(); }
+=== server log tail ===
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): service mode active
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): libmicrohttpd version 1.0.2
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): started http server on IPv4 IPv6 port=8002
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): search concurrency 32
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): webapi connection pool 32
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): rescan time 300
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): scan checkpoint 256
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): fdcache mbs 9286
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): fdcache prefetch 64
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): fdcache tmpdir /tmp
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): fdcache tmpdir min% 25
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): groom time 86400
+[Sat 28 Nov 2026 11:27:08 AM GMT] (1206703/1206703): forwarded ttl limit 8
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): grooming database
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206737): fts traversed source paths in 8.6467e-05s, scanned=3, regex-skipped=0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): database record counts:
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): file d/e 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): file s 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): archive d/e 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): archive sref 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): archive sdef 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): buildids 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): filenames 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): fileparts 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): files scanned (#) 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): files scanned (mb) 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): index db size (mb) 0
+[Sat 28 Nov 2026 11:27:09 AM GMT] (1206703/1206736): groomed database in 0.00103779s
+[Sat 28 Nov 2026 11:27:12 AM GMT] (1206703/1206734): 172.17.0.2:50682 UA:elfutils/0.194,Linux/x86_64,ubuntu/24.04 XFF: GET /buildid/b998009f61f33645c86f53537459f0f9acb21213/debuginfo 200 5720 0+0ms
+[Sat 28 Nov 2026 11:27:12 AM GMT] (1206703/1206733): 172.17.0.1:44132 UA:elfutils/0.190,Linux/x86_64,ubuntu/24.04 XFF: GET /buildid/b998009f61f33645c86f53537459f0f9acb21213/debuginfo 200 5720 0+0ms
