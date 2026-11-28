@@ -84,9 +84,11 @@ T3_RC=0
 - `m1.0`（`7f771a1`）不动——审计要求 tag 冻结，D-09 过度结论由本版 acceptance/deviations 更正而非改写 tag。
 - 最终提交 SHA、tag 对象 SHA 与 CI 状态见 §3.6 与 push 后回填。
 
-### 3.6 CI 状态（push 后回填）
+### 3.6 CI 状态（push 后回填，如实）
 
-（push 触发 `m1-dev.yml` run 后按 head_sha 查询，如实记录框架 green，不冒充四步 E2E。）
+push `39b349f` 触发 `m1-dev.yml` run `46147877116`（event=push，head_sha=`39b349f`，head_branch=`feat-m1-dev-platform`）：`status=completed`、`conclusion=success`，workflow 名 `M1 dev platform (CI framework)`，三 job `gate`/`build-dev`/`four-step-evidence` 全 `success`。
+
+**诚实口径**：这是 CI 框架 green（gate 静态门禁 + 资源打印 + 脚本语法校验），**不是**四步 E2E；job 名已由 `four-step` 改为 `four-step-evidence`，输出含 `CI_FRAMEWORK_ONLY_NOT_E2E`/`NO_BITBAKE_NO_DEPLOY_NO_GDBSERVER_ON_RUNNER`。D-09 仍判部分通过，本 run 不升级 D-09、不冒充 E2E。local `FOUR_STEP_OK`/`DEPLOY_OK`/`GDB_BREAKPOINT_HIT` 仍为本地证据，与 CI 分列。
 
 ## 4. 变更记录
 
