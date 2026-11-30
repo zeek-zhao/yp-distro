@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-RV-009 |
-| 版本 | v1.1（实测回填；D-09 未闭环，按 §2 口径不打 m1.2） |
+| 版本 | v1.2（D-09 收口：瘦身镜像 + GHCR_PAT 解 403/磁盘，连续 3 次 CI run gate+e2e 全 green，D-09 闭环、打 m1.2） |
 | 评审对象 | M1.2 真四步 CI E2E：预热镜像、four-step --ci + build-demo、workflow E2E、3/3 green、P1 补证；设计 DES-008；提示词 YP-M1-AI-002 |
 | 评审人 | zeek.zhao |
-| 评审日期 | 2026-11-28（设计评审）；2026-11-30（实测回填） |
-| 关联 | `docs/ai/m1.2-d09-e2e-prompt.md`；`docs/m1/design/S7-m12-d09-e2e.md`（DES-008）；`m1.1`=`39b349f`；分支 `feat-m1.2-d09-e2e` 最终 =`03e547a` |
-| 结论 | 设计评审通过（Q1–Q4）；实测镜像/workflow/四步机制均落地，但 **D-09 未达 3/3**：3 次真实 CI run 的 gate 全 success、e2e 全在拉镜像阶段失败（GHCR private 包 + `GITHUB_TOKEN` 403；且镜像 18.95G > hosted 14G SSD）。按 §2 与提示词 §6.1，D-09 保持部分通过，**不打 m1.2、release-m1 不动**，不伪造 green。详见 §3 |
+| 评审日期 | 2026-11-28（设计评审）；2026-11-30（实测回填 + D-09 收口） |
+| 关联 | `docs/ai/m1.2-d09-e2e-prompt.md`；`docs/m1/design/S7-m12-d09-e2e.md`（DES-008）；`m1.1`=`39b349f`；分支 `feat-m1.2-d09-e2e` 收口 =`f8e07b4` |
+| 结论 | 设计评审通过（Q1–Q4）；**D-09 闭环**：瘦身镜像 12.04G + repo secret `GHCR_PAT` 解决 GHCR 403 与 14G SSD，连续 3 次真实 CI run（`46407896191`/`46407906639`/`46410225982`，同一 HEAD `f8e07b4`）gate+e2e 全 success，`FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志，四步在 hosted 4c/16G 真跑。按 §2/提示词 §6.1/§6.2，D-09 升为通过、打 m1.2、release-m1 快进；D-01/02/08 仍部分通过，不写"全 P1 通过"、不伪造 green。详见 §3/§4 |
 
 ## 1. 四问自评
 
@@ -57,19 +57,38 @@
 - e2e 失败根因（日志实证）：runner `nproc=4`、`MemTotal=16366632 kB`（≈16G，确认 4c/16G/14G hosted 规格）；`docker pull` 返回 **403 Forbidden**——GHCR 包 `zeek-zhao/yp-distro/m1-prewarm` 为 private 且 `GITHUB_TOKEN`（packages:read）无权读取；此外镜像 18.95G > 14G SSD，即使权限修通也面临磁盘不足。workflow 按设计如实失败、无 fallback、未伪造 green。
 - **结论**：D-09 未达 3/3，`FOUR_STEP_OK steps=1,2,3,4` **未来自 CI**。按设计 §2/提示词 §6.1，D-09 保持**部分通过**，不打 m1.2。
 
+### 3.3b D-09 收口（2026-11-30，授权到位后）
+
+§3.3 的 3 次失败 run 是**修复前**历史（GHCR 403）。授权到位后解除两卡点：
+
+1. **GHCR 403**：包 `yp-distro/m1-prewarm` 是用户级私有包、未关联 repo，`GITHUB_TOKEN` 无权读 → 改 repo secret `GHCR_PAT`（PAT `read:packages`）登录，Login success。
+2. **18.95G > 14G**：瘦身镜像到 12.04G（eSDK sstate symlink 去重 + 裁 linux-yocto.git 4.1G，devtool 仍 100% sstate 命中）；同时修 workflow 两处被 403 掩盖的代码 bug（ISS-M1-004 R5 `.rootfs.` 路径 / R6 chown）。瘦身镜像本地四步全绿后推 GHCR，`PREWARM_IMAGE_BYTES=9661460343`。
+
+**连续 3 次真实 CI run（同一 HEAD `f8e07b4`，gate+e2e 全 success，四步真跑，`FOUR_STEP_OK` 来自 CI）**：
+
+| run id | event | head_sha | gate | e2e | 四步耗时 |
+|---|---|---|---|---|---|
+| 46407896191 | push | `f8e07b4` | success | success | 291/241/13/4s |
+| 46407906639 | workflow_dispatch | `f8e07b4` | success | success | 284/301/13/3s |
+| 46410225982 | workflow_dispatch | `f8e07b4` | success | success | 338/395/17/4s |
+
+三次 run 日志（`gh run view <id> --log`）实证 `STEP_{1..4}_END rc=0` + `FOUR_STEP_OK steps=1,2,3,4`。**D-09 由"部分通过"升为"通过"**（acceptance v1.3 §9）。
+
 ### 3.4 P1 补证（D-01/02/08）
 
 | 项 | 结论 | 证据 |
 |---|---|---|
 | D-01 recipetool | **子项补证成功**（build env 下） | `oe-init-build-env` 后 `scripts/recipetool --help` rc=0；`recipetool create hello.c -o rt-smoke.bb` rc=0 生成 recipe。根因确认 DEV-M1-001 是"eSDK 裸 shell 未初始化 build env"，非工具不可用。devshell/python devshell 仍 UNVERIFIED（交互式，plan §M1-S2 不跑）→ D-01 整体仍部分通过 |
 | D-02 ide-sdk | **保留偏离** | `devtool ide-sdk --help` 在本 pin 报 `invalid choice`（子命令不存在），`IDE_SDK_UNAVAILABLE` 属实，DEV-M1-002 不升级 |
-| D-08 test_world | **保留偏离** | `test_world` 需 32c/128G 长时间，本阶段未补；不纳入 M1 判据，docs acceptance 明示 |
+| D-08 test_world | **本地补证成功**（32c/128G，非 CI） | `bitbake -S none world` rc=0，2007 recipes 0 errors、写出 task signature files、3m23s（`artifacts/m1/d07-d08/test-world.log`）；此前 8G 沙箱卡住的 `RESOURCE_PARTIAL` 子项已补。整项 D-08 仍按"核心判据已满足、test_world 本地补证"记部分通过，不冒充 CI |
 
-### 3.5 发布结论
+### 3.5 发布结论（D-09 收口后）
 
-- `m1.0`/`m1.1` tag 不动；**不打 m1.2**（D-09 未闭环，提示词 §6.1 必过项未满足）；`release-m1` 不快进。
-- 分支 `feat-m1.2-d09-e2e` 承载全部工件与如实回填（3 次真实 CI run 基于 HEAD `03e547a`），不合并、不打 tag。
-- M2 不启动。未验证项与原因已在本节逐条列明。
+- **D-09 闭环**：3 次真实 CI run 全 green、`FOUR_STEP_OK` 来自 CI（§3.3b），满足提示词 §6.1 必过项。
+- `m1.0`/`m1.1` tag 不动；**打 m1.2** annotated tag（指向 `f8e07b4`）、push；`release-m1` 快进到 m1.2，无 `--force`。
+- 分支 `feat-m1.2-d09-e2e` 承载全部工件与如实回填（3 次收口 CI run 基于 HEAD `f8e07b4`）。
+- D-01/02/08 仍部分通过，m1.2 acceptance 如实保留，**不写"全 P1 通过"**（提示词 §6.2）。
+- M2 不启动（只能从 m1.2 拉，需人类确认剩余偏离）。未验证项与原因已在 §3.4 逐条列明。
 
 ## 4. 变更记录
 
@@ -77,3 +96,4 @@
 |---|---|---|---|
 | v1.0 | 2026-11-28 | 新建 M1.2 设计四问评审 + 设计前真实探测证据；实测与发布待回填 | zeek.zhao |
 | v1.1 | 2026-11-30 | 实测回填：预热镜像 18.95G/F2 红线、four-step --ci + build-demo 本地验证、3 次真实 CI run gate success + e2e pull 403 失败（D-09 未达 3/3）、D-01 recipetool 补证/D-02/08 保留偏离；按 §2 不打 m1.2、release-m1 不动 | zeek.zhao |
+| v1.2 | 2026-11-30 | D-09 收口：瘦身镜像 12.04G + GHCR_PAT 解 403/磁盘，连续 3 次 CI run gate+e2e 全 green（46407896191/46407906639/46410225982，FOUR_STEP_OK 来自 CI）；D-08 test_world 本地补证；D-09 升通过、打 m1.2、release-m1 快进；D-01/02/08 保留偏离不写全 P1 | zeek.zhao |

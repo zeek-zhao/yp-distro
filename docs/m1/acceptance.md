@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-REC-001 |
-| 版本 | v1.2（M1.2 实测回填版；在 v1.1 审计更正基础上，补充 M1.2 真四步 CI 实测，见 §7） |
-| 状态 | Final（更正后：D-03/04/05/06 通过；D-01 部分通过（recipetool 子项 M1.2 已补证，devshell 仍 UNVERIFIED）；D-02/08 部分通过；D-09 部分通过（M1.2 已产出预热镜像 + 真四步 workflow，3 次真实 CI run 的 gate 全 success、e2e 全在拉镜像阶段失败，未达 3/3 E2E）；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"仍未达成，**不打 m1.2**） |
+| 版本 | v1.3（M1.2 收口版：D-09 升为通过——3 次真实 CI run gate+e2e 全 green、FOUR_STEP_OK 来自 CI，见 §7/§9；打 m1.2） |
+| 状态 | Final（D-03/04/05/06/09 通过；D-09 经瘦身镜像 12.04G + GHCR_PAT 解决 403/磁盘后，连续 3 次 CI run `46407896191`/`46407906639`/`46410225982` 全 green、四步真跑且 `FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志；D-01 部分通过（recipetool 子项已补证、devshell 仍 UNVERIFIED）、D-02/08 部分通过（test_world 本地已补证）、D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成；按提示词 §6.1/§6.2 打 m1.2，但**不得写"M1 全 P1 通过"**（D-01/02/08 仍部分通过）） |
 | 责任人 | zeek.zhao |
 | 生效日期 | 2026-11-28 |
 | 上游 | `docs/m1/plan.md`（YP-M1-PLAN-001）§5 验收矩阵、§7；基线 `m0.1.3` |
@@ -25,14 +25,14 @@
 | **D-06** buildhistory 可读并归档 | 两次构建 buildhistory diff 可读并归档 | RV-M1-S4 §3.1：两 commit `02efa96`/`22a7fe5`、`BUILDHISTORY_DIFF_OK no-significant-change`；归档 `docs/m1/evidence/buildhistory-diff-20261128.txt`、`buildhistory-commits-20261128.txt` | 通过 |
 | **D-07** bblock（P2 可选） | 锁定某 recipe 后不重编（P2，不阻断 M1） | RV-M1-S4 §3.5：本 pin 仅 `oeqa/selftest/cases/bblock.py`、无独立 bbclass，标 `P2_UNVERIFIED`；P2 不进 M1 gate | UNVERIFIED（P2，不阻断） |
 | **D-08** yocto-check-layer 正/负向 | 正向通过 + 临时坏层负向失败 | 已验：核心用例（parse/readme/security/signatures 等）+ 负向坏层 FAIL、`CHECK_LAYER_OK`（RV-M1-S4 §3.2）；`test_world`（`bitbake -S lockedsigs world`）8G 沙箱卡住未跑，m1.1 明确不纳入 M1 判据（RESOURCE_PARTIAL） | 部分通过（v1.1 更正） |
-| **D-09** 四步流程 CI 连续 3 次 green | hosted `ubuntu-latest` 连续 3 次 green **且真正执行四步 E2E**（build→devtool→deploy→gdbserver） | m1.1 已验：CI 框架 3/3 green（`46138997143`/`46139088851`/`46139090641`）仅静态门禁。**M1.2 实测**：产出预热镜像（18.95G，`PREWARM_IMAGE_OK`）+ 真四步 workflow（`four-step.sh --ci`）；3 次真实 CI run（`46386622191`/`46386637785`/`46386642534`，同一 HEAD `03e547a`）gate 全 success，但 e2e 全在拉镜像阶段失败——GHCR private 包 + `GITHUB_TOKEN` 403，且镜像 18.95G > hosted 14G SSD。**未达**：`FOUR_STEP_OK` 未来自 CI，四步未在 CI 真正跑通（RV-M1-S7 v1.1 §3） | 部分通过（M1.2 已建真 E2E 能力，但 3/3 E2E 未达成；v1.2） |
+| **D-09** 四步流程 CI 连续 3 次 green | hosted `ubuntu-latest` 连续 3 次 green **且真正执行四步 E2E**（build→devtool→deploy→gdbserver） | **M1.2 收口达成**：瘦身预热镜像 12.04G（eSDK sstate symlink 去重 + 裁 linux-yocto.git，`PREWARM_IMAGE_OK`，digest `sha256:2af79497...`）+ repo secret `GHCR_PAT` 解决私有包 403 + workflow 修镜像名 `.rootfs.`/chown；连续 3 次真实 CI run（`46407896191` push / `46407906639` dispatch / `46410225982` dispatch，同一 HEAD `f8e07b4`）**gate + e2e 全 success**，hosted 4c/16G 上四步真跑（Step1 291–338s / Step2 241–395s / Step3 13–17s / Step4 3–4s），`FOUR_STEP_OK steps=1,2,3,4` **来自 CI 日志**（run 日志实证）。见 §9、RV-M1-S7 v1.2 | 通过（v1.3；D-09 闭环） |
 
 ## 2. M1 出口条件核验（plan §1、§M1-S5）
 
 | 出口条件 | 实际 | 判定 |
 |---|---|---|
-| 四步流程在 CI 中稳定通过（连续 3 次 green **且真跑四步 E2E**） | D-09：3/3 green 仅为 CI 框架（gate/资源/语法），无 bitbake/deploy/gdbserver；真四步 E2E 未在 CI 跑过（DEV-M1-003） | **未达成**（v1.1 更正；原 v1.0 记"满足"为过度结论） |
-| D 组 P1 全通过 | 更正后：D-03/04/05/06 通过；D-01/02/08/09 部分通过；D-07 P2 不阻断 | **未达成**（v1.1 更正；M1 出口句不成立） |
+| 四步流程在 CI 中稳定通过（连续 3 次 green **且真跑四步 E2E**） | D-09：3 次真实 CI run（`46407896191`/`46407906639`/`46410225982`）gate+e2e 全 green，四步在 hosted 4c/16G 真跑，`FOUR_STEP_OK` 来自 CI 日志（§9） | **达成**（v1.3；M1.2 收口，D-09 闭环） |
+| D 组 P1 全通过 | D-03/04/05/06/09 通过；D-01/02/08 仍部分通过（devshell/ide-sdk 未补证，deviations 保留）；D-07 P2 不阻断 | **未达成**（D-01/02/08 保留偏离；按提示词 §6.2 不打"全 P1 通过"） |
 | `GATE_PASS` / `VARS_OK` | 本次 S5 复验：GATE_PASS、`VARS_OK checked=36 drift=0` | 满足 |
 | 提交身份 `zeek.zhao <zeek.zhao@foxmail.com>` | 全 M1 提交一次性 `-c`，无 AI 署名 trailer、无 token | 满足 |
 | 无大二进制入库 | dev 镜像/yp-demo/QEMU 日志/evidence 文本均在 `/work`/`/tmp` 或文本归档；最大证据 3.5K | 满足 |
@@ -41,10 +41,11 @@
 ## 3. 发布记录（tag / 分支）
 
 - `m1.0`：annotated tag，指向 S5 提交 `7f771a1`；标签说明含"D 组 P1 全通过、four-step CI 3/3 green"——**经审计 RV-M1-AUDIT-001 认定 D-09 为过度结论，tag 保留不动、不改写**。
-- `m1.1`：annotated tag，指向本更正版最终提交；标签说明含"审计更正、D-09 部分通过（仅 CI 框架）、D-01/02/08 部分通过、m1.0 过度结论更正"。
-- `release-m1`：仅快进到 `m1.1` 同一提交，无 `--force`；`m1.0` 与 `m1.1` 指向不同提交，均保留。
-- `m0.1.3` 及之前所有 tag 冻结不动；M2 从 `m1.1` 拉（本轮不建 M2）。
-- tag 对象 SHA、CI 状态与收口见 `docs/m1/reviews/RV-M1-S6.md`。
+- `m1.1`：annotated tag，指向更正版最终提交；标签说明含"审计更正、D-09 部分通过（仅 CI 框架）、D-01/02/08 部分通过、m1.0 过度结论更正"。
+- `m1.2`：annotated tag，指向 M1.2 收口提交 `f8e07b4`；标签说明"M1.2 true four-step CI E2E; D-09 closed；3×CI green `46407896191`/`46407906639`/`46410225982`；D-01/02/08 仍部分通过，非全 P1"；按提示词 §6.2 打、push。`m1.0`/`m1.1` 不动。
+- `release-m1`：仅快进到 `m1.2` 同一提交，无 `--force`；`m1.0`/`m1.1`/`m1.2` 指向不同提交，均保留。
+- `m0.1.3` 及之前所有 tag 冻结不动；M2 从 `m1.2` 拉（本轮不建 M2，需人类确认剩余偏离）。
+- tag 对象 SHA、CI 状态与收口见 `docs/m1/reviews/RV-M1-S6.md` 与本文 §9。
 
 ## 4. 已知口径与未决（如实）
 
@@ -81,6 +82,7 @@
 | v1.0 | 2026-11-28 | 新建 M1 验收记录：D-01…D-09 逐项证据与结论、出口条件核验、发布记录、未决口径；D-05 经 S3E 闭环三段全通过 | zeek.zhao |
 | v1.1 | 2026-11-28 | 审计更正版：D-09 改判部分通过（仅 CI 框架）、D-01/02/08 改判部分通过；新增 §6 m1.1 更正、deviations 三条、four-step.sh 计数修复、workflow 改名 CI framework；m1.0 过度结论如实记录、tag 不动 | zeek.zhao |
 | v1.2 | 2026-11-30 | M1.2 实测回填：预热镜像 18.95G（F2 红线）+ 真四步 workflow 落地；3 次真实 CI run gate success / e2e 拉镜像 403 失败，D-09 仍未达 3/3（不伪造）；D-01 recipetool 子项补证、D-02/08 保留偏离；按 RV-M1-S7 §2 不打 m1.2、release-m1 不动 | zeek.zhao |
+| v1.3 | 2026-11-30 | M1.2 收口：瘦身镜像 12.04G + GHCR_PAT 解 403/磁盘，连续 3 次 CI run gate+e2e 全 green（46407896191/46407906639/46410225982），`FOUR_STEP_OK` 来自 CI，D-09 升为通过；D-01/02/08 保留偏离、不写全 P1；打 m1.2、release-m1 快进、M2 不启动（§9） | zeek.zhao |
 
 ## 7. M1.2 实测回填（2026-11-30）
 
@@ -110,3 +112,26 @@
 - **D-07 bblock**：`bblock m4` 生成 22 条 `m4:*` 锁定签名、解锁后清零（`artifacts/m1/d07-d08/bblock-smoke.log`）；P2 可选、不进 gate，结论仍为 P2。
 - **D-08 test_world**：`bitbake -S none world` rc=0（2007 recipes 0 errors，写出 signature files，3m23s，`artifacts/m1/d07-d08/test-world.log`）；此前 8G 沙箱 `RESOURCE_PARTIAL` 子项已补证。
 - **D-01/D-02/D-09 偏离保留**：devshell/ide-sdk 仍未补证；D-09 仍需 CI 真跑四步 3/3，**不打 m1.2**。
+
+## 9. M1.2 收口：D-09 闭环与发布（2026-11-30）
+
+> 本节覆盖 §7 中"当时未达 3/3、不打 m1.2"的历史记录——授权到位后两卡点已解，D-09 于 2026-11-30 闭环。
+
+**两卡点解除**：
+
+1. **GHCR 403**：包 `yp-distro/m1-prewarm` 是用户级私有包、未关联 repo，仓库级 `GITHUB_TOKEN` 无权读取 → `docker pull` 403。改为 repo secret `GHCR_PAT`（PAT，scopes 含 `read:packages`）登录，Login 步骤 success（见 run 日志）。未改包可见性、未把 token 写入仓库。
+2. **18.95G > 14G SSD**：瘦身镜像到 **12.04G**（`IMAGE_UNCOMPRESSED_BYTES=12933133611`）——eSDK sstate-cache 改 symlink 指向 `/work/sstate/dev`（4278 文件 sha256 全同、40 独有合并，devtool 仍 100% sstate 命中）+ 裁掉 git2 中 `linux-yocto.git` 4.1G（Step1 增量路径未读取）。代价：kernel sstate miss 时需联网 git-clone（S7 R7b 如实记录，不改 devtool 判据）。瘦身镜像本地四步仍全绿，推 GHCR digest `sha256:2af79497c290adc3e981e559013e7948e1ca6ecb87e8fee93e375df3742d6f58`。
+
+**连续 3 次真实 CI run（同一 HEAD `f8e07b4`，无重试 green、无 fallback）**：
+
+| run id | event | head_sha | gate | e2e | 四步耗时（hosted 4c/16G，RESOURCE_PARTIAL） |
+|---|---|---|---|---|---|
+| 46407896191 | push | `f8e07b4` | success | success | Step1 291s / Step2 241s / Step3 13s / Step4 4s |
+| 46407906639 | workflow_dispatch | `f8e07b4` | success | success | Step1 284s / Step2 301s / Step3 13s / Step4 3s |
+| 46410225982 | workflow_dispatch | `f8e07b4` | success | success | Step1 338s / Step2 395s / Step3 17s / Step4 4s |
+
+三次 run 日志均实证：`PREWARM_IMAGE_BYTES=9661460343`（镜像拉取成功）、四步 `STEP_{1,2,3,4}_END rc=0`、结尾 `FOUR_STEP_OK steps=1,2,3,4`（workdir=/work/e2e）。证据：`gh run view <id> --log`。
+
+**D 组最终结论**：D-03/04/05/06/09 通过；D-01/02/08 部分通过（保留偏离，见 deviations）；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成（D-09 闭环）。**D-01/02/08 仍部分通过，按提示词 §6.2 不写"M1 全 P1 通过"。**
+
+**发布（见 §3）**：按提示词 §6.2 打 `m1.2` annotated tag、`release-m1` 快进；`m1.0`/`m1.1` 不动；M2 不启动（只能从 m1.2 拉且需人类确认剩余偏离）。

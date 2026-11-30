@@ -16,7 +16,7 @@
 | D-06 buildhistory diff 归档 | DES-005（S4）§3.1 | `9c9ea5d` | RV-M1-S4 §3.1：两 commit `02efa96`/`22a7fe5`、`BUILDHISTORY_DIFF_OK`；`docs/m1/evidence/buildhistory-{diff,commits}-20261128.txt` | D-06 | 已验证 |
 | D-07 bblock（P2） | DES-005（S4）§D-07 | `9c9ea5d` | RV-M1-S4 §3.5：本 pin 无独立 bbclass、仅 selftest，`P2_UNVERIFIED`；P2 不进 gate | D-07 | UNVERIFIED（P2 不阻断） |
 | D-08 check-layer 正/负向 | DES-005（S4）§3.2；DES-007 §3.3 | `9c9ea5d`、m1.1 | RV-M1-S4 §3.2：核心用例 ok、负向坏层 FAIL、`CHECK_LAYER_OK`；`test_world` 未跑、m1.1 明确不纳入 M1 判据 | D-08 | 部分通过（审计更正） |
-| D-09 四步 CI 3 次 green | DES-005（S4）§3.3/3.4；DES-007 §3.2 | `9c9ea5d`（CI）、`f881748`（记录）、m1.1（workflow 改名） | CI 框架 3/3 green（`46138997143` 等）仅 gate/资源/语法、无四步 E2E；本地证据分列；DEV-M1-003 | D-09 | 部分通过（仅 CI 框架，审计更正） |
+| D-09 四步 CI 3 次 green | DES-005（S4）§3.3/3.4；DES-007 §3.2；DES-008（S7） | `9c9ea5d`、`f881748`（历史框架）；`f8e07b4`（收口：瘦身镜像+GHCR_PAT+workflow 修复） | 连续 3 次真实 CI run（`46407896191`/`46407906639`/`46410225982`，同一 HEAD `f8e07b4`）gate+e2e 全 green，四步真跑，`FOUR_STEP_OK` 来自 CI 日志；acceptance v1.3 §9、RV-M1-S7 v1.2 §3.3b | D-09 | 通过（M1.2 收口，D-09 闭环） |
 | S0 QEMU 启动基线（M1 前置） | DES-S0（S0） | `db91de3` | RV-M1-S0：`BOOT_OK`/`QEMU_SMOKE_OK`、串口 login 行、TCG 9–10s、超时无残留、负向非 0 | —（前置） | 已验证 |
 | m1.0 发布 | S5 | 见 RV-M1-S5 | `docs/m1/reviews/RV-M1-S5.md`：annotated tag + `release-m1` 快进、GATE/VARS、CI（D-09 结论已被审计更正） | §3 发布 | 已验证（D-09 结论见更正） |
 | m1.1 审计更正发布 | S6（DES-007/RV-M1-S6） | m1.1（本轮） | `docs/m1/reviews/RV-M1-S6.md`：four-step 计数修复负向测试、workflow 改名 CI framework、acceptance/deviations 改判、`m1.0` 不动、`release-m1` 快进 | §6 更正 | 已验证 |
