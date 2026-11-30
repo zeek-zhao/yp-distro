@@ -3,12 +3,12 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-RV-009 |
-| 版本 | v1.0（设计评审；实测与回填待实现提交） |
+| 版本 | v1.1（实测回填；D-09 未闭环，按 §2 口径不打 m1.2） |
 | 评审对象 | M1.2 真四步 CI E2E：预热镜像、four-step --ci + build-demo、workflow E2E、3/3 green、P1 补证；设计 DES-008；提示词 YP-M1-AI-002 |
 | 评审人 | zeek.zhao |
-| 评审日期 | 2026-11-28 |
-| 关联 | `docs/ai/m1.2-d09-e2e-prompt.md`；`docs/m1/design/S7-m12-d09-e2e.md`（DES-008）；`m1.1`=`39b349f`；分支 `feat-m1.2-d09-e2e`=`da322cd` |
-| 结论 | 设计评审通过（Q1–Q4）。设计前真实探测已确认四步链路本地端到端可行（`DEPLOY_OK`+`GDB_BREAKPOINT_HIT`+`SOURCE_LINE_OK`）、工具链可 apt 补齐、GHCR 可推送；主要风险在预热镜像体积 vs hosted 磁盘。实测证据、3/3 CI run 与 m1.2 发布待 §3 回填 |
+| 评审日期 | 2026-11-28（设计评审）；2026-11-30（实测回填） |
+| 关联 | `docs/ai/m1.2-d09-e2e-prompt.md`；`docs/m1/design/S7-m12-d09-e2e.md`（DES-008）；`m1.1`=`39b349f`；分支 `feat-m1.2-d09-e2e` 最终 =`03e547a` |
+| 结论 | 设计评审通过（Q1–Q4）；实测镜像/workflow/四步机制均落地，但 **D-09 未达 3/3**：3 次真实 CI run 的 gate 全 success、e2e 全在拉镜像阶段失败（GHCR private 包 + `GITHUB_TOKEN` 403；且镜像 18.95G > hosted 14G SSD）。按 §2 与提示词 §6.1，D-09 保持部分通过，**不打 m1.2、release-m1 不动**，不伪造 green。详见 §3 |
 
 ## 1. 四问自评
 
@@ -24,12 +24,56 @@
 
 四问通过。方案与审计 RV-M1-AUDIT-001、提示词 YP-M1-AI-002、plan §3.4 一致：D-09 升级的唯一合法证据是 CI 真四步，本地预检仅用于降低盲目推送风险，不作验收证据。接受磁盘红线风险（提示词 §2.2），按 §3.1 裁剪 + §3.4 预检 + §5 F1/F2 诚实处理；若 hosted 客观无法容纳镜像，D-09 保持部分通过，不伪造 3/3，不打 m1.2。
 
-## 3. 实测证据（实现提交后回填）
+## 3. 实测证据（2026-11-30 回填）
 
-（待回填：预热镜像 Dockerfile/make-prewarm.sh 与 `PREWARM_IMAGE_OK` 自检输出、digest 与 uncompressed size、four-step --ci 负向/正向测试、build-demo 的 `YP_DEMO_BUILD_OK`、workflow 改造 YAML 解析与真四步 job 日志、`FOUR_STEP_OK steps=1,2,3,4` 来自 CI、3 个 run id/event/head_sha/job 结论、D-01/02/08 升级或保留偏离逐项、`GATE_PASS`/`VARS_OK`、`m1.2` tag + release-m1 快进且 m1.0/m1.1 不动；并据此产出 m1.2。）
+### 3.1 预热镜像（P0，已落地）
+
+- `docker/m1-prewarm.Dockerfile` + `scripts/m1/make-prewarm.sh` 构建成功，`PREWARM_IMAGE_OK`。
+- 构建宿主：`nproc=32`、`MemTotal=129308480 kB`（≈128G）。
+- 实测修正（详见设计 §3.5）：eSDK **不 relocate**，保持 `/work/yp-sdk-test`（relocate 致 sstate 0% 命中、devtool build 卡死）；保留 `sstate-cache`、剔除 `tmp/work`（devtool-smoke 67s 通过）；hashserve 设 `auto`。
+- 镜像 uncompressed **18.95G**（`IMAGE_UNCOMPRESSED_BYTES=20348534791`）；初版 `chown -R` 产生 20.5G copy-up 层达 40.8G，改 `COPY --chown=1000:1000` 后降至 18.95G。
+- 层构成：downloads 6.84G + sstate/dev 6.21G + eSDK 6.59G + apt 工具 122M。
+- GHCR tag：`m1.2`、`m1.2-05e4b0e`，manifest digest `sha256:7eed14efbeb918854af9965ba0312cefdc50be2b9fdb334d365752015713c2eb`，push 成功（PUSH_EXIT=0）。
+- **F2 红线触发**：18.95G > 8G（设计阈值），且 > hosted 14G SSD——如实记录，不假装拉取成功。
+
+### 3.2 four-step --ci + build-demo（P0，机制已落地并本地验证）
+
+- `scripts/dev/four-step.sh --ci`：负向测试 `--ci --skip-build`/`--ci --allow-partial` 均 rc=2 拒绝；缺 `--sdk-env`/`--binary` 在 Step2 硬失败；stub 模式输出 `FOUR_STEP_OK steps=1,2,3,4`。
+- `scripts/dev/build-demo.sh`：在真实 eSDK（`source environment-setup`，保留完整 `$CC --sysroot`）交叉编译 `yp-demo`，输出 `YP_DEMO_BUILD_OK`，build-id 与 `.debug_info` 齐全。（修复过一次 awk 取 `$CC` 首词丢 `--sysroot` 致 `stdio.h` 缺失的 bug。）
+- 本地四步机制端到端（S7 设计前探测）：Step3 `DEPLOY_OK`+`YP_DEMO_MARKER`、Step4 `GDB_BREAKPOINT_HIT`+`SOURCE_LINE_OK`。本地证据不作 CI 证据。
+
+### 3.3 workflow E2E + 3 次真实 CI run（P0，**未达 3/3**）
+
+- `.github/workflows/m1-dev.yml` 改为 gate + e2e（needs: gate）真 E2E：拉预热镜像（无冷构建 fallback）、`git archive` 只复制跟踪文件、容器内真跑 `four-step.sh --ci`、断言 `FOUR_STEP_OK steps=1,2,3,4`、上传 step 日志。语法 YAML 解析通过。
+- 修复过一次 gate 冲突：G3 "无缓存服务器" 把 sed 里的 `unix:///work/s2build/...hashserve.sock` 字面量误判为远程配置，致首轮 3 次 run 全在 gate 失败；改为通用 `s#^BB_HASHSERVE = .*#BB_HASHSERVE = "auto"#` 后本地 `GATE_PASS`。
+- **3 次真实 run（同一最终 HEAD `03e547a`，无重试 green）**：
+
+| run id | event | head_sha | gate | e2e | 失败步骤 |
+|---|---|---|---|---|---|
+| 46386622191 | push | 03e547a | success | failure | Pull prewarmed image |
+| 46386637785 | workflow_dispatch | 03e547a | success | failure | Pull prewarmed image |
+| 46386642534 | workflow_dispatch | 03e547a | success | failure | Pull prewarmed image |
+
+- e2e 失败根因（日志实证）：runner `nproc=4`、`MemTotal=16366632 kB`（≈16G，确认 4c/16G/14G hosted 规格）；`docker pull` 返回 **403 Forbidden**——GHCR 包 `zeek-zhao/yp-distro/m1-prewarm` 为 private 且 `GITHUB_TOKEN`（packages:read）无权读取；此外镜像 18.95G > 14G SSD，即使权限修通也面临磁盘不足。workflow 按设计如实失败、无 fallback、未伪造 green。
+- **结论**：D-09 未达 3/3，`FOUR_STEP_OK steps=1,2,3,4` **未来自 CI**。按设计 §2/提示词 §6.1，D-09 保持**部分通过**，不打 m1.2。
+
+### 3.4 P1 补证（D-01/02/08）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| D-01 recipetool | **子项补证成功**（build env 下） | `oe-init-build-env` 后 `scripts/recipetool --help` rc=0；`recipetool create hello.c -o rt-smoke.bb` rc=0 生成 recipe。根因确认 DEV-M1-001 是"eSDK 裸 shell 未初始化 build env"，非工具不可用。devshell/python devshell 仍 UNVERIFIED（交互式，plan §M1-S2 不跑）→ D-01 整体仍部分通过 |
+| D-02 ide-sdk | **保留偏离** | `devtool ide-sdk --help` 在本 pin 报 `invalid choice`（子命令不存在），`IDE_SDK_UNAVAILABLE` 属实，DEV-M1-002 不升级 |
+| D-08 test_world | **保留偏离** | `test_world` 需 32c/128G 长时间，本阶段未补；不纳入 M1 判据，docs acceptance 明示 |
+
+### 3.5 发布结论
+
+- `m1.0`/`m1.1` tag 不动；**不打 m1.2**（D-09 未闭环，提示词 §6.1 必过项未满足）；`release-m1` 不快进。
+- 分支 `feat-m1.2-d09-e2e` 承载全部工件与如实回填（3 次真实 CI run 基于 HEAD `03e547a`），不合并、不打 tag。
+- M2 不启动。未验证项与原因已在本节逐条列明。
 
 ## 4. 变更记录
 
 | 版本 | 日期 | 变更 | 作者 |
 |---|---|---|---|
 | v1.0 | 2026-11-28 | 新建 M1.2 设计四问评审 + 设计前真实探测证据；实测与发布待回填 | zeek.zhao |
+| v1.1 | 2026-11-30 | 实测回填：预热镜像 18.95G/F2 红线、four-step --ci + build-demo 本地验证、3 次真实 CI run gate success + e2e pull 403 失败（D-09 未达 3/3）、D-01 recipetool 补证/D-02/08 保留偏离；按 §2 不打 m1.2、release-m1 不动 | zeek.zhao |

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-REC-001 |
-| 版本 | v1.1（m1.1 审计更正版；v1.0 的 D-01/D-02/D-08/D-09 结论已按审计 RV-M1-AUDIT-001 更正，见 §6） |
-| 状态 | Final（更正后：D-03/04/05/06 通过；D-01/02/08 部分通过；D-09 部分通过（仅 CI 框架，非四步 E2E）；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"未达成，m1.0 该结论为过度表述） |
+| 版本 | v1.2（M1.2 实测回填版；在 v1.1 审计更正基础上，补充 M1.2 真四步 CI 实测，见 §7） |
+| 状态 | Final（更正后：D-03/04/05/06 通过；D-01 部分通过（recipetool 子项 M1.2 已补证，devshell 仍 UNVERIFIED）；D-02/08 部分通过；D-09 部分通过（M1.2 已产出预热镜像 + 真四步 workflow，3 次真实 CI run 的 gate 全 success、e2e 全在拉镜像阶段失败，未达 3/3 E2E）；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"仍未达成，**不打 m1.2**） |
 | 责任人 | zeek.zhao |
 | 生效日期 | 2026-11-28 |
 | 上游 | `docs/m1/plan.md`（YP-M1-PLAN-001）§5 验收矩阵、§7；基线 `m0.1.3` |
@@ -17,7 +17,7 @@
 
 | 需求 | 验收判据（plan §5） | 真实证据（RV 小节 / 产物） | 结论 |
 |---|---|---|---|
-| **D-01** 宿主 SDK + 目标镜像开发工具 | PRD D-01 全列项：`devtool/recipetool/devshell/python devshell/quilt` + 目标 `gdbserver/perf/strace/trace-cmd` | 已验：`DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、宿主 `quilt --version`=0.69（m1.1 实测）；未验：`recipetool`（eSDK 内 `--help`/`create` 退出 1，依赖 build env，DEV-M1-001）、devshell/python devshell（交互式，plan §M1-S2 不跑，UNVERIFIED） | 部分通过（v1.1 更正） |
+| **D-01** 宿主 SDK + 目标镜像开发工具 | PRD D-01 全列项：`devtool/recipetool/devshell/python devshell/quilt` + 目标 `gdbserver/perf/strace/trace-cmd` | 已验：`DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、宿主 `quilt --version`=0.69（m1.1 实测）；**M1.2 补证**：`recipetool` 在 `oe-init-build-env` 的 build 环境下 `--help` rc=0、`create hello.c` rc=0 生成 recipe（证明 DEV-M1-001 根因是 eSDK 裸 shell 未初始化 build env，非工具不可用）；仍未验：devshell/python devshell（交互式，plan §M1-S2 不跑，UNVERIFIED） | 部分通过（v1.2；recipetool 子项已补证，devshell 仍 UNVERIFIED） |
 | **D-02** eSDK 可安装/交叉编译 | `populate_sdk_ext` 产物、SDK 安装、宿主机 cross 编译、`devtool ide-sdk` 可用 | 已验：`populate_sdk_ext` BUILD_RC=0、SDK 安装、交叉 gcc 编译 yp-demo（S2）；未验：`devtool ide-sdk` 本 pin `IDE_SDK_UNAVAILABLE`（RV-M1-S2 §3.4，DEV-M1-002）；IDE 全链路按 plan §M1-S2 不在本轮 | 部分通过（v1.1 更正） |
 | **D-03** deploy-target 一条命令 | `deploy-target.sh` 一条命令，目标机 marker 生效 | RV-M1-S3 §3.3：`DEPLOY_OK target=root@127.0.0.1 port=2222`、目标机 `YP_DEMO_MARKER`、`TARGET_MARKER_OK`；负向（坏 binary/坏 target）非 0 | 通过 |
 | **D-04** 三包组 + dev/prod 对照 | 三包组存在；dev 有工具、prod 无调试工具残留 | RV-M1-S1 §3：`packagegroup-yp-{base,devtools,kernel-tools}.bb`、`yp-image-dev`/`yp-image-prod`；dev 带 gdbserver/perf/strace/trace-cmd、prod `grep` 无残留；dev sstate 独立 `/work/sstate/dev` | 通过 |
@@ -25,7 +25,7 @@
 | **D-06** buildhistory 可读并归档 | 两次构建 buildhistory diff 可读并归档 | RV-M1-S4 §3.1：两 commit `02efa96`/`22a7fe5`、`BUILDHISTORY_DIFF_OK no-significant-change`；归档 `docs/m1/evidence/buildhistory-diff-20261128.txt`、`buildhistory-commits-20261128.txt` | 通过 |
 | **D-07** bblock（P2 可选） | 锁定某 recipe 后不重编（P2，不阻断 M1） | RV-M1-S4 §3.5：本 pin 仅 `oeqa/selftest/cases/bblock.py`、无独立 bbclass，标 `P2_UNVERIFIED`；P2 不进 M1 gate | UNVERIFIED（P2，不阻断） |
 | **D-08** yocto-check-layer 正/负向 | 正向通过 + 临时坏层负向失败 | 已验：核心用例（parse/readme/security/signatures 等）+ 负向坏层 FAIL、`CHECK_LAYER_OK`（RV-M1-S4 §3.2）；`test_world`（`bitbake -S lockedsigs world`）8G 沙箱卡住未跑，m1.1 明确不纳入 M1 判据（RESOURCE_PARTIAL） | 部分通过（v1.1 更正） |
-| **D-09** 四步流程 CI 连续 3 次 green | hosted `ubuntu-latest` 连续 3 次 green **且真正执行四步 E2E**（build→devtool→deploy→gdbserver） | 已验：CI 框架 3/3 green（`46138997143`/`46139088851`/`46139090641`）仅 gate 静态门禁 + 资源打印 + 语法校验；本地 `DEPLOY_OK`/`GDB_BREAKPOINT_HIT` 属实但与 CI 分列。**未验**：任何 CI run 都未跑 bitbake/deploy/gdbserver（workflow 改名 `CI framework`，job `four-step-evidence` 只 echo + `bash -n`，见 DEV-M1-003）；hosted 无预热缓存 + plan §3.4 禁全冷构建 → 无法真跑 | 部分通过（仅 CI 框架，非 E2E；v1.1 更正） |
+| **D-09** 四步流程 CI 连续 3 次 green | hosted `ubuntu-latest` 连续 3 次 green **且真正执行四步 E2E**（build→devtool→deploy→gdbserver） | m1.1 已验：CI 框架 3/3 green（`46138997143`/`46139088851`/`46139090641`）仅静态门禁。**M1.2 实测**：产出预热镜像（18.95G，`PREWARM_IMAGE_OK`）+ 真四步 workflow（`four-step.sh --ci`）；3 次真实 CI run（`46386622191`/`46386637785`/`46386642534`，同一 HEAD `03e547a`）gate 全 success，但 e2e 全在拉镜像阶段失败——GHCR private 包 + `GITHUB_TOKEN` 403，且镜像 18.95G > hosted 14G SSD。**未达**：`FOUR_STEP_OK` 未来自 CI，四步未在 CI 真正跑通（RV-M1-S7 v1.1 §3） | 部分通过（M1.2 已建真 E2E 能力，但 3/3 E2E 未达成；v1.2） |
 
 ## 2. M1 出口条件核验（plan §1、§M1-S5）
 
@@ -80,3 +80,24 @@
 |---|---|---|---|
 | v1.0 | 2026-11-28 | 新建 M1 验收记录：D-01…D-09 逐项证据与结论、出口条件核验、发布记录、未决口径；D-05 经 S3E 闭环三段全通过 | zeek.zhao |
 | v1.1 | 2026-11-28 | 审计更正版：D-09 改判部分通过（仅 CI 框架）、D-01/02/08 改判部分通过；新增 §6 m1.1 更正、deviations 三条、four-step.sh 计数修复、workflow 改名 CI framework；m1.0 过度结论如实记录、tag 不动 | zeek.zhao |
+| v1.2 | 2026-11-30 | M1.2 实测回填：预热镜像 18.95G（F2 红线）+ 真四步 workflow 落地；3 次真实 CI run gate success / e2e 拉镜像 403 失败，D-09 仍未达 3/3（不伪造）；D-01 recipetool 子项补证、D-02/08 保留偏离；按 RV-M1-S7 §2 不打 m1.2、release-m1 不动 | zeek.zhao |
+
+## 7. M1.2 实测回填（2026-11-30）
+
+> 详细证据见 `docs/m1/reviews/RV-M1-S7.md` v1.1 §3 与设计 `S7-m12-d09-e2e.md` §3.5。本节仅列验收口径结论。
+
+**P0 工件（均已落地）**：预热镜像 `m1-prewarm:m1.2`（18.95G，`PREWARM_IMAGE_OK`，digest `sha256:7eed14ef...`）；`four-step.sh --ci` + `build-demo.sh`（本地负向/正向测试通过）；workflow gate + e2e 真四步改造。**未达 3/3 不是工件缺失，是 hosted 客观约束。**
+
+**D-09 三次真实 run（同一 HEAD `03e547a`）**：
+
+| run id | event | gate | e2e | 失败步骤 |
+|---|---|---|---|---|
+| 46386622191 | push | success | failure | Pull prewarmed image |
+| 46386637785 | workflow_dispatch | success | failure | Pull prewarmed image |
+| 46386642534 | workflow_dispatch | success | failure | Pull prewarmed image |
+
+根因：runner `nproc=4`/`MemTotal≈16G`（hosted 4c/16G/14G）；GHCR 包 private + `GITHUB_TOKEN` packages:read 无权读取 → `docker pull` 403；且镜像 18.95G > 14G SSD。无 fallback、无重试 green、未伪造 `FOUR_STEP_OK`。
+
+**P1**：D-01 recipetool 子项已补证（build env 下 --help/create rc=0），devshell 仍 UNVERIFIED → D-01 部分通过；D-02（ide-sdk 子命令不存在）、D-08（test_world 未跑）保留偏离。
+
+**发布**：m1.0/m1.1 tag 不动；**不打 m1.2**（提示词 §6.1 必过项 D-09 未满足，遵循 RV-M1-S7 §2 与提示词 §6.2）；release-m1 不快进；M2 不启动。分支 `feat-m1.2-d09-e2e` 承载全部工件与如实回填（3 次 CI run 基于 HEAD `03e547a`），不合并、不打 tag。
