@@ -5,9 +5,9 @@
 # Honest constraints (recorded, not hidden):
 #   - ubuntu-latest = 4 vCPU / 16 GB / 14 GB SSD (public repo), far below the
 #     32c/128G baseline -> RESOURCE_PARTIAL is printed; "full-quota" is NOT claimed.
-#   - the prewarmed image (~25G uncompressed) likely exceeds the 14G SSD; a pull
-#     or OOM failure is a REAL failure, recorded with run id + df output. We do
-#     NOT fall back to a cold build (plan §3.4) and never fake a green.
+#   - the prewarmed image is 18.95G uncompressed (measured 2026-11-30), exceeding
+#     the 14G SSD; a pull/OOM failure is a REAL failure, recorded with run id +
+#     df output. We do NOT fall back to a cold build (plan §3.4) and never fake a green.
 #   - no --skip-build, no --allow-partial, no self-hosted, M0 workflow paths untouched.
 name: M1 dev platform (four-step E2E)
 

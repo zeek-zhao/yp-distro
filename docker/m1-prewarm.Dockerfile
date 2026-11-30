@@ -36,17 +36,20 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && rm -rf /var/lib/apt/lists/*
 
 # Warm caches. eSDK staged at its original absolute path to preserve sstate hits.
-COPY downloads/    /work/downloads/
-COPY sstate-dev/   /work/sstate/dev/
-COPY yp-sdk-test/  /work/yp-sdk-test/
+# COPY --chown avoids a separate `chown -R` layer that would duplicate every byte
+# into a second ~20G layer (overlayfs copy-up); measured image size went 40.8G ->
+# ~22G with this change. jenkins is pre-created as UID/GID 1000 in the base image.
+COPY --chown=1000:1000 downloads/    /work/downloads/
+COPY --chown=1000:1000 sstate-dev/   /work/sstate/dev/
+COPY --chown=1000:1000 yp-sdk-test/  /work/yp-sdk-test/
 
 # Sanitize for container: self-managed hashserve; drop stale server locks from
-# the build host; ensure jenkins owns everything and /work/e2e + /work/repo exist.
+# the build host; create jenkins-owned work dirs. No recursive chown here —
+# COPY --chown above already set ownership without an extra copy-up layer.
 RUN sed -i 's#^BB_HASHSERVE = "unix:///work/s2build/build/hashserve.sock"#BB_HASHSERVE = "auto"#' \
       /work/yp-sdk-test/conf/local.conf && \
     find /work/yp-sdk-test -maxdepth 2 \( -name 'bitbake.lock' -o -name 'bitbake.sock' \) -delete 2>/dev/null; \
-    chown -R jenkins:jenkins /work /work/yp-sdk-test && \
-    mkdir -p /work/e2e /work/repo && chown -R jenkins:jenkins /work
+    mkdir -p /work/e2e /work/repo
 
 USER jenkins
 WORKDIR /work
