@@ -93,6 +93,10 @@ jobs:
           docker create --name yp-e2e ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2 sleep infinity >/dev/null
           docker start yp-e2e >/dev/null
           docker cp /tmp/repo-stage/. yp-e2e:/work/repo/
+          # /work/repo and /work/e2e are created root-owned in the image; docker cp
+          # copies tracked files as root too. jenkins (container USER) must own them
+          # or Step1 kas build cannot create build/ -> permission failure. Fix here.
+          docker exec -u root yp-e2e chown -R jenkins:jenkins /work/repo /work/e2e
           docker exec yp-e2e bash -lc 'cd /work/repo && git rev-parse --short HEAD 2>/dev/null || echo NO_GIT_META; ls scripts/dev/four-step.sh'
 
       - name: Run real four-step E2E (--ci, no skip, no partial)
@@ -106,7 +110,7 @@ jobs:
               --workdir /work/e2e \
               --kas-config kas/yp.yml:kas/editions/dev.yml \
               --sdk-env /work/yp-sdk-test/environment-setup-x86-64-v3-poky-linux \
-              --image /work/repo/build/tmp/deploy/images/qemux86-64/yp-image-dev-qemux86-64.ext4 \
+              --image /work/repo/build/tmp/deploy/images/qemux86-64/yp-image-dev-qemux86-64.rootfs.ext4 \
               --binary /work/e2e/yp-demo \
               --port 2222
           ' 2>&1 | tee /tmp/four-step-ci.log
