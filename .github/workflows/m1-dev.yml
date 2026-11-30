@@ -70,7 +70,11 @@ jobs:
           fi
 
       - name: Login GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+        # The m1-prewarm package is a user-scoped PRIVATE package, not linked to
+        # this repo, so the repo-scoped GITHUB_TOKEN cannot read it (403). Use a
+        # PAT stored as the repo secret GHCR_PAT (scopes: repo + read:packages).
+        # If the package is later made public, GITHUB_TOKEN would also work.
+        run: echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Pull prewarmed image (NO cold-build fallback)
         run: |

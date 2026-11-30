@@ -53,17 +53,48 @@ mkdir -p "$STAGE_DIR/downloads" "$STAGE_DIR/sstate-dev" "$STAGE_DIR/yp-sdk-test"
 # symlinks/hardlinks; never docker cp the whole worktree -> avoids F6).
 docker exec "$SRC_CONTAINER" tar -C /work/downloads -cf - . \
   | tar -C "$STAGE_DIR/downloads" -xf - || fail "stage downloads"
+
+# Slim: drop the linux-yocto.git bare mirror (~4.1G). With the prewarmed sstate,
+# Step1 rebuild is 100% setscene hit (4796/4796 tasks, kernel do_fetch/unpack
+# served from sstate) — this repo is never read on the incremental path. Removing
+# it is what makes the image fit the hosted 14G SSD. Trade-off recorded in
+# ISS-M1-004 / S7 R7: if sstate ever misses for kernel, bitbake will git-clone
+# from network (slower) rather than use a local mirror. No devtool判据 change.
+if [ -d "$STAGE_DIR/downloads/git2/git.yoctoproject.org.linux-yocto.git" ]; then
+  du -sh "$STAGE_DIR/downloads/git2/git.yoctoproject.org.linux-yocto.git" 2>/dev/null
+  rm -rf "$STAGE_DIR/downloads/git2/git.yoctoproject.org.linux-yocto.git" \
+         "$STAGE_DIR/downloads/git2/git.yoctoproject.org.linux-yocto.git.done"
+  echo "SLIM: dropped linux-yocto.git (~4.1G)"
+fi
+
 docker exec "$SRC_CONTAINER" tar -C /work/sstate/dev -cf - . \
   | tar -C "$STAGE_DIR/sstate-dev" -xf - || fail "stage sstate/dev"
+
+# Slim merge: the eSDK sstate-cache is byte-identical to sstate/dev for 4278
+# files (sha256 verified). Only a handful are eSDK-unique. Merge those unique
+# files INTO sstate-dev so the symlink (created in the Dockerfile) loses nothing.
+MERGE_TMP="$STAGE_DIR/_esdk-sstate-merge"
+mkdir -p "$MERGE_TMP"
+docker exec "$SRC_CONTAINER" tar -C /work/yp-sdk-test/sstate-cache -cf - . \
+  | tar -C "$MERGE_TMP" -xf - || fail "stage eSDK sstate-cache for dedup merge"
+MERGED=0
+while IFS= read -r f; do
+  mkdir -p "$STAGE_DIR/sstate-dev/$(dirname "$f")"
+  cp -a "$MERGE_TMP/$f" "$STAGE_DIR/sstate-dev/$f" && MERGED=$((MERGED+1))
+done < <(comm -23 \
+  <(cd "$MERGE_TMP" && find . -type f | sort) \
+  <(cd "$STAGE_DIR/sstate-dev" && find . -type f | sort))
+echo "SLIM: merged $MERGED eSDK-unique sstate files into sstate/dev"
+rm -rf "$MERGE_TMP"
 
 # Stage the FULL eSDK as-is, tar preserving symlinks (esdk-tools/devtool -> ../devtool).
 # tmp/work is intentionally excluded: measured devtool-smoke passes in 67s
 # with sstate-cache alone (tmp/work adds ~2G for no benefit).
+# sstate-cache is NOT copied here — the Dockerfile symlinks it to /work/sstate/dev.
 docker exec "$SRC_CONTAINER" tar -C /work/yp-sdk-test -cf - \
       environment-setup-x86-64-v3-poky-linux \
       site-config-x86-64-v3-poky-linux version-x86-64-v3-poky-linux \
       .devtoolbase buildtools conf layers workspace tmp/sysroots \
-      sstate-cache \
   | tar -C "$STAGE_DIR/yp-sdk-test" -xf - || fail "stage eSDK"
 
 # Keep eSDK workspace PRISTINE: a prior devtool-smoke may leave add/modify

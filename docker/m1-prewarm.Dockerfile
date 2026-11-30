@@ -46,9 +46,17 @@ COPY --chown=1000:1000 yp-sdk-test/  /work/yp-sdk-test/
 # Sanitize for container: self-managed hashserve; drop stale server locks from
 # the build host; create jenkins-owned work dirs. No recursive chown here —
 # COPY --chown above already set ownership without an extra copy-up layer.
+#
+# Slim (2026-11-30): the eSDK sstate-cache is a byte-identical duplicate of
+# /work/sstate/dev (4278 files, verified sha256-equal; only 40 extra files,
+# merged into sstate/dev at stage time). Replacing it with a symlink keeps
+# devtool's 100% sstate hit rate (verified DEVTOOL_SMOKE_OK) while saving ~2.9G
+# — needed to fit the 14G hosted SSD. make-prewarm.sh stages sstate-cache empty.
 RUN sed -i 's#^BB_HASHSERVE = .*#BB_HASHSERVE = "auto"#' \
       /work/yp-sdk-test/conf/local.conf && \
     find /work/yp-sdk-test -maxdepth 2 \( -name 'bitbake.lock' -o -name 'bitbake.sock' \) -delete 2>/dev/null; \
+    rm -rf /work/yp-sdk-test/sstate-cache && \
+    ln -s /work/sstate/dev /work/yp-sdk-test/sstate-cache; \
     mkdir -p /work/e2e /work/repo
 
 USER jenkins
