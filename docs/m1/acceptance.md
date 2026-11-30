@@ -101,3 +101,12 @@
 **P1**：D-01 recipetool 子项已补证（build env 下 --help/create rc=0），devshell 仍 UNVERIFIED → D-01 部分通过；D-02（ide-sdk 子命令不存在）、D-08（test_world 未跑）保留偏离。
 
 **发布**：m1.0/m1.1 tag 不动；**不打 m1.2**（提示词 §6.1 必过项 D-09 未满足，遵循 RV-M1-S7 §2 与提示词 §6.2）；release-m1 不快进；M2 不启动。分支 `feat-m1.2-d09-e2e` 承载全部工件与如实回填（3 次 CI run 基于 HEAD `03e547a`），不合并、不打 tag。
+
+## 8. M1.2 后续本地补证（2026-11-30，非 CI，口径不变）
+
+> 预热镜像本地 32c/128G 真跑，证据 `artifacts/m1/`。以下均为**本地证据**，不改变 §1 的 D 组结论与 M1 出口句（D-09 判据是 CI 3/3）。
+
+- **四步链路可用**：`four-step.sh --ci` 真跑四步全绿 `FOUR_STEP_OK steps=1,2,3,4`（Step1 build 87s sstate 全命中 / Step2 `YP_DEMO_BUILD_OK` / Step3 `DEPLOY_OK` / Step4 `GDB_BREAKPOINT_HIT`），见 ISS-M1-004、`artifacts/m1/local-four-step-r3/`。过程中定位并修复两处 workflow 代码缺陷（镜像名缺 `.rootfs.`、chown 缺失），此前被 GHCR 403 掩盖。
+- **D-07 bblock**：`bblock m4` 生成 22 条 `m4:*` 锁定签名、解锁后清零（`artifacts/m1/d07-d08/bblock-smoke.log`）；P2 可选、不进 gate，结论仍为 P2。
+- **D-08 test_world**：`bitbake -S none world` rc=0（2007 recipes 0 errors，写出 signature files，3m23s，`artifacts/m1/d07-d08/test-world.log`）；此前 8G 沙箱 `RESOURCE_PARTIAL` 子项已补证。
+- **D-01/D-02/D-09 偏离保留**：devshell/ide-sdk 仍未补证；D-09 仍需 CI 真跑四步 3/3，**不打 m1.2**。
