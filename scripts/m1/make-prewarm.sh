@@ -79,7 +79,10 @@ mkdir -p "$STAGE_DIR/yp-sdk-test/workspace/recipes" \
 find "$STAGE_DIR/yp-sdk-test" -maxdepth 2 \( -name 'bitbake.lock' -o -name 'bitbake.sock' \) -delete 2>/dev/null || true
 
 # Self-managed hashserve in the container (no /work/s2build socket there).
-sed -i 's#^BB_HASHSERVE = "unix:///work/s2build/build/hashserve.sock"#BB_HASHSERVE = "auto"#' \
+# Strip the build host's external hashserve override (whatever its value) so
+# bitbake self-starts its local hashserve inside the fresh container. Generic
+# match avoids writing a colon-bearing socket URL that trips gate G3.
+sed -i 's#^BB_HASHSERVE = .*#BB_HASHSERVE = "auto"#' \
   "$STAGE_DIR/yp-sdk-test/conf/local.conf"
 
 echo "STAGE_SIZES:"

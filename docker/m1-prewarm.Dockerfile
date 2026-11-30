@@ -46,7 +46,7 @@ COPY --chown=1000:1000 yp-sdk-test/  /work/yp-sdk-test/
 # Sanitize for container: self-managed hashserve; drop stale server locks from
 # the build host; create jenkins-owned work dirs. No recursive chown here —
 # COPY --chown above already set ownership without an extra copy-up layer.
-RUN sed -i 's#^BB_HASHSERVE = "unix:///work/s2build/build/hashserve.sock"#BB_HASHSERVE = "auto"#' \
+RUN sed -i 's#^BB_HASHSERVE = .*#BB_HASHSERVE = "auto"#' \
       /work/yp-sdk-test/conf/local.conf && \
     find /work/yp-sdk-test -maxdepth 2 \( -name 'bitbake.lock' -o -name 'bitbake.sock' \) -delete 2>/dev/null; \
     mkdir -p /work/e2e /work/repo
