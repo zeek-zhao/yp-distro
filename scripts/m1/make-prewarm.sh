@@ -57,10 +57,12 @@ docker exec "$SRC_CONTAINER" tar -C /work/sstate/dev -cf - . \
   | tar -C "$STAGE_DIR/sstate-dev" -xf - || fail "stage sstate/dev"
 
 # Stage the FULL eSDK as-is, tar preserving symlinks (esdk-tools/devtool -> ../devtool).
+# tmp/work is intentionally excluded: measured devtool-smoke passes in 67s
+# with sstate-cache alone (tmp/work adds ~2G for no benefit).
 docker exec "$SRC_CONTAINER" tar -C /work/yp-sdk-test -cf - \
       environment-setup-x86-64-v3-poky-linux \
       site-config-x86-64-v3-poky-linux version-x86-64-v3-poky-linux \
-      .devtoolbase buildtools conf layers workspace tmp/sysroots tmp/work \
+      .devtoolbase buildtools conf layers workspace tmp/sysroots \
       sstate-cache \
   | tar -C "$STAGE_DIR/yp-sdk-test" -xf - || fail "stage eSDK"
 

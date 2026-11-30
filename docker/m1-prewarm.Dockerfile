@@ -11,9 +11,11 @@
 #                       /work/yp-sdk-test. DO NOT relocate: eSDK sstate sigdata
 #                       records this absolute path; relocation makes devtool
 #                       build see 0% sstate hit and rebuild from network (hang).
-#                       Full set: environment-setup-*, site-config-*, version-*,
+#                       Set: environment-setup-*, site-config-*, version-*,
 #                       .devtoolbase, buildtools/, conf/, layers/, workspace/,
-#                       tmp/sysroots/, tmp/work/, sstate-cache/.
+#                       tmp/sysroots/, sstate-cache/. tmp/work is NOT needed:
+#                       measured devtool-smoke passes in 67s with sstate-cache
+#                       alone (tmp/work only adds ~2G for no benefit).
 #
 # Design deviation (DES-008 §3.1 wanted /opt/yp-sdk): measured on 32c host that
 # relocating the eSDK breaks sstate (0% match, devtool build hangs >15min), while
