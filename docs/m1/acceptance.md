@@ -154,7 +154,7 @@
 
 **D-08 check-layer → 通过（判据解释，不暗改）**：判据按 S4 设计 DES-005 §2.2 = yocto-check-layer 核心用例正向 + 临时坏层负向 FAIL；`test_world` 是 check-layer 内部重用例、非 D-08 必过项（PRD 原文本次 WebFetch 仅返回开头、未抓到 D 组表，判据以 DES-005 记录为准）。核心证据 `CHECK_LAYER_OK positive=PASS negative=PASS`（RV-M1-S4 §3.2）已满足；`test_world` 附加：M1.2 本地 32c/128G `bitbake -S none world` rc=0、2007 recipes/0 errors，非 CI、不作 CI 证据。
 
-**镜像 digest pin（F6）**：workflow `e2e` job 加 `env.PREWARM_IMAGE=ghcr.io/zeek-zhao/yp-distro/m1-prewarm@sha256:2af79497c290adc3e981e559013e7948e1ca6ecb87e8fee93e375df3742d6f58`（已验证 manifest 仍存在、与 m1.2 当前 manifest 一致）；pull/inspect/create 全部改用 `$PREWARM_IMAGE`，不再用可变 `:m1.2` tag。pin 后 CI E2E 复验 run id：`<<CI_PIN_RUN_ID>>`（1 次绿即可，不重做 3/3）。
+**镜像 digest pin（F6）**：workflow `e2e` job 加 `env.PREWARM_IMAGE=ghcr.io/zeek-zhao/yp-distro/m1-prewarm@sha256:2af79497c290adc3e981e559013e7948e1ca6ecb87e8fee93e375df3742d6f58`（已验证 manifest 仍存在、与 m1.2 当前 manifest 一致）；pull/inspect/create 全部改用 `$PREWARM_IMAGE`，不再用可变 `:m1.2` tag。pin 后 CI E2E 复验 run id：`46610117730`（headSha `35247dd`，gate+e2e 全 success；日志实证 `PREWARM_IMAGE ...@sha256:2af79497...` 拉取、四步 Step1 313s/Step2 323s/Step3 16s/Step4 4s 全 rc=0、`FOUR_STEP_OK steps=1,2,3,4` 来自 CI）。按提示词 §5，1 次绿即可（不改 D-09 判据、不重做 3/3）。
 
 **D 组最终结论**：D-01/03/04/05/06/08/09 通过；**D-02 部分通过（ide-sdk 本 pin 上游 eSDK 不提供，DEV-M1-002 保留）**；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成。**因 D-02 仍偏离，不写"M1 全 P1 通过"。**
 
