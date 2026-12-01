@@ -47,6 +47,27 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# wrynose yocto-check-layer emits case results on TWO lines:
+#   INFO: test_parse (common.CommonCheckLayer.test_parse)
+#   INFO:  ... ok
+# A single-line grep for "test_parse ... ok" never matches -> core_ok=0 (bug).
+# case_result() returns ok|FAIL|ERROR|skip|other for a core case name, reading
+# the status word from the line right after the "test_<name> (" line. This only
+# fixes log parsing; it does NOT change the pass/PARTIAL/fail criteria.
+case_result() {
+  awk -v t="test_$1" '
+    index($0, t " (") { hit=1; next }
+    hit && /\.\.\./ {
+      if ($0 ~ /\.\.\. ok/)           print "ok"
+      else if ($0 ~ /\.\.\. FAIL/)    print "FAIL"
+      else if ($0 ~ /\.\.\. ERROR/)   print "ERROR"
+      else if ($0 ~ /\.\.\. skipped/) print "skip"
+      else print "other"
+      hit=0
+    }
+  ' "$2" | head -1
+}
+
 [ -n "$LAYER" ] && [ -d "$LAYER" ] || { echo "ERR layer dir missing: $LAYER" >&2; exit 2; }
 [ -n "$OE_CORE" ] && [ -f "$OE_CORE/oe-init-build-env" ] || { echo "ERR oe-init-build-env missing under $OE_CORE" >&2; exit 2; }
 CL="$OE_CORE/scripts/yocto-check-layer"
@@ -90,18 +111,21 @@ if [ "$RUN_POS" -eq 1 ]; then
   RAW_RC=$?
   echo "POSITIVE raw_rc=$RAW_RC log=$POS_LOG"
 
-  # 核心用例断言（取自真实跑出的 check-layer 用例名）
+  # 核心用例断言（取自真实跑出的 check-layer 用例名）。
+  # wrynose 日志为两行格式，改用 case_result() 解析每条用例的状态字。
   CORE_CASES=(test_layerseries_compat test_parse test_patches_upstream_status test_readme test_security test_show_environment test_signatures)
   CORE_FAIL=0
   for c in "${CORE_CASES[@]}"; do
-    if grep -qE "test_${c#test_} .*\.\.\. FAIL|test_${c#test_}\b.*FAIL" "$POS_LOG" 2>/dev/null; then
+    st="$(case_result "${c#test_}" "$POS_LOG")"
+    echo "  CASE $c -> ${st:-<none>}"
+    if [ "$st" = "FAIL" ]; then
       echo "  CORE_FAIL case=$c"; CORE_FAIL=$((CORE_FAIL+1))
     fi
   done
-  # 更稳的判定：统计 "... ok" 的核心用例数
+  # 统计 "... ok" 的核心用例数（两行格式）
   OK_COUNT=0
   for c in "${CORE_CASES[@]}"; do
-    grep -qE "test_${c#test_}[^ ]*.*\.\.\. ok" "$POS_LOG" 2>/dev/null && OK_COUNT=$((OK_COUNT+1))
+    [ "$(case_result "${c#test_}" "$POS_LOG")" = "ok" ] && OK_COUNT=$((OK_COUNT+1))
   done
 
   if [ "$CORE_FAIL" -gt 0 ]; then

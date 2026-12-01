@@ -222,7 +222,7 @@ CI 要连续 **3 次** green，且四步分别有日志段；一次通过只能�
 | D-05 | gdbserver 远程断点命中；gdb 定位源码行；debuginfod/minidebuginfo 有证据或 UNVERIFIED | S3 |
 | D-06 | 两次构建的 buildhistory diff 可读并归档 | S4 |
 | D-07 | bblock 锁定某 recipe 后不重编（P2，不阻断 M1） | S4 可选 |
-| D-08 | `yocto-check-layer` 正向通过 + 临时坏层负向失败 | S4 |
+| D-08 | `yocto-check-layer` 核心用例正向全绿 + 临时坏层负向失败；**并进 CI**：`m1-dev.yml` 的 `check-layer` job 必须真实执行上述正/负向，job 非 0 时 CI 失败并输出失败用例/位置（PRD D-08「层自检进 CI；层引入不合规写法时 CI 失败并指出位置」）。M1.3 按未含 CI 的旧判据判定，M1.4 重新判定 | S4 / S9（M1.4 补 CI） |
 | D-09 | 四步流程在 GitHub-hosted `ubuntu-latest` 连续 3 次 green；每次用 runner 实际全部资源，记录 `nproc`/`MemTotal`，低于 32c/128G 才标 `RESOURCE_PARTIAL` | S4 |
 
 ## 6. 分支与发布线

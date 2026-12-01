@@ -14,6 +14,11 @@ name: M1 dev platform (four-step E2E)
 
 on:
   workflow_dispatch:
+    inputs:
+      negative_control:
+        description: 'Inject a bad layer (delete meta-yp-distro/README) to verify the D-08 CI gate fails and points at the location'
+        type: boolean
+        default: false
   push:
     branches:
       - 'feat-m1*'
@@ -145,3 +150,86 @@ jobs:
       - name: Cleanup container
         if: always()
         run: docker rm -f yp-e2e 2>/dev/null || true
+
+  # PRD D-08: yocto-check-layer must run IN CI as a real gate. Positive core
+  # cases must be green and a negative-control bad layer must be rejected.
+  # scripts/ci/check-layer-ci.sh prints CHECK_LAYER_CI_OK only when both hold;
+  # any FAIL (incl. an injected bad layer) makes this job non-zero and the
+  # failing case/location is uploaded as an artifact. Not a fake/echo job.
+  check-layer:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PREWARM_IMAGE: ghcr.io/zeek-zhao/yp-distro/m1-prewarm@sha256:2af79497c290adc3e981e559013e7948e1ca6ecb87e8fee93e375df3742d6f58
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resource profile
+        run: |
+          echo "RUNNER nproc=$(nproc) MemTotal=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) kB"
+          echo "NEGATIVE_CONTROL_INPUT=${{ inputs.negative_control }}"
+          df -h / /var/lib/docker 2>/dev/null || df -h /
+
+      - name: Login GHCR
+        run: echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull prewarmed image (NO cold-build fallback)
+        run: |
+          set -o pipefail
+          echo "PULL target $PREWARM_IMAGE"
+          if ! docker pull "$PREWARM_IMAGE"; then
+            echo "PREWARM_PULL_FAIL: no fallback; check-layer CI fails honestly"
+            exit 1
+          fi
+          docker image inspect "$PREWARM_IMAGE" --format 'PREWARM_IMAGE_BYTES={{.Size}}'
+
+      - name: Copy tracked repo into container /work/repo
+        run: |
+          rm -rf /tmp/repo-stage && mkdir -p /tmp/repo-stage
+          git archive HEAD | tar -x -C /tmp/repo-stage
+          docker create --name yp-checklayer "$PREWARM_IMAGE" sleep infinity >/dev/null
+          docker start yp-checklayer >/dev/null
+          docker cp /tmp/repo-stage/. yp-checklayer:/work/repo/
+          docker exec -u root yp-checklayer chown -R jenkins:jenkins /work/repo /work/e2e
+          docker exec yp-checklayer bash -lc 'cd /work/repo && git rev-parse --short HEAD 2>/dev/null || echo NO_GIT_META; ls scripts/ci/check-layer-ci.sh'
+
+      - name: Inject bad layer (negative control run only)
+        if: ${{ inputs.negative_control }}
+        run: |
+          # PRD D-08 negative evidence: introduce a non-compliant layer change
+          # (remove README) and require the job to FAIL and point at the case.
+          # Injected only in a workflow_dispatch run, never pushed to the repo.
+          docker exec yp-checklayer bash -lc 'rm -f /work/repo/meta-yp-distro/README && echo NEGATIVE_CONTROL_INJECTED removed=meta-yp-distro/README'
+
+      - name: Run check-layer CI gate
+        id: check_layer_run
+        run: |
+          set -o pipefail
+          docker exec yp-checklayer bash -lc 'cd /work/repo && bash scripts/ci/check-layer-ci.sh' 2>&1 | tee /tmp/check-layer-ci.log
+          grep -q 'CHECK_LAYER_CI_OK' /tmp/check-layer-ci.log || {
+            echo "CHECK_LAYER_CI_JOB_FAIL: no CHECK_LAYER_CI_OK in CI log (bad layer rejected or gate failed)"
+            exit 1
+          }
+
+      - name: Upload check-layer logs (always)
+        if: always()
+        run: |
+          mkdir -p /tmp/check-layer-logs
+          docker cp yp-checklayer:/work/e2e/check-layer-positive.log /tmp/check-layer-logs/ 2>/dev/null || echo "no positive log"
+          docker cp yp-checklayer:/work/e2e/check-layer-negative.log /tmp/check-layer-logs/ 2>/dev/null || echo "no negative log"
+          cp /tmp/check-layer-ci.log /tmp/check-layer-logs/ 2>/dev/null || true
+      - name: Publish check-layer artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-check-layer-logs
+          path: /tmp/check-layer-logs/
+          if-no-files-found: warn
+
+      - name: Cleanup container
+        if: always()
+        run: docker rm -f yp-checklayer 2>/dev/null || true
