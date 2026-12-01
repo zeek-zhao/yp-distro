@@ -10,7 +10,14 @@
 #     pull/OOM failure is a REAL failure, recorded with run id + df output. We do
 #     NOT fall back to a cold build (plan §3.4) and never fake a green.
 #   - no --skip-build, no --allow-partial, no self-hosted, M0 workflow paths untouched.
-name: M1 dev platform (four-step E2E)
+#
+# M1.4 (PRD D-08): a separate `check-layer` job runs yocto-check-layer IN CI as
+# a real gate (scripts/ci/check-layer-ci.sh): positive core cases green + a
+# negative-control bad layer rejected -> CHECK_LAYER_CI_OK; any FAIL -> job
+# non-zero with failing case/location uploaded. workflow_dispatch input
+# `negative_control=true` injects a bad layer (removes meta-yp-distro/README)
+# inside the container only, to prove the gate fails; never committed.
+name: M1 dev platform (four-step E2E + D-08 check-layer)
 
 on:
   workflow_dispatch:

@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-REC-001 |
-| 版本 | v1.4（M1.3 剩余 P1 收口版：D-01 devshell 真 pty 补证、D-08 判据解释后通过、D-02 保留偏离；F1–F5 文档漂移修、镜像 digest pin；见 §10。基于 v1.3 D-09 收口） |
-| 状态 | Final（M1.3 剩余 P1 收口：D-01/03/04/05/06/08/09 通过；D-02 部分通过（本 pin 上游 eSDK 不提供 ide-sdk，DEV-M1-002 保留）；D-07 P2 不阻断。D-01 devshell/python devshell 已真 pty 补证、D-08 判据解释后通过（test_world 本地补证非 CI）。D-09 经瘦身镜像 12.04G + GHCR_PAT 解决 403/磁盘后，连续 3 次 CI run `46407896191`/`46407906639`/`46410225982` 全 green、四步真跑且 `FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志。M1 出口句"四步流程在 CI 稳定通过"达成；按提示词 §6.2 打 m1.3，因 D-02 仍偏离**不写"M1 全 P1 通过"**） |
+| 版本 | v1.5（M1.4 D-08 进 CI 收口版：D-08 按 PRD「层自检进 CI」重新判定并通过——正常 CI run `46668456062` check-layer 实证 `CHECK_LAYER_CI_OK positive=PARTIAL negative_control=REJECTED`，负向注入 run `46668524068` check-layer 按预期 failure 并指出 `test_readme`；D-02 经人类 2026-12-01 决定选 B「继续修/换 pin」，先开设计评审、不打 m1.4、不启 M2；见 §11。基于 v1.4 M1.3 收口） |
+| 状态 | M1.4 in-progress（D-08 进 CI 已实证通过；D-02 人类选 B 继续修→D-02 无最终结论→按 YP-M1-AI-004 §4 **不打 m1.4 tag**、不启 M2。D-01/03/04/05/06/08/09 通过；D-02 部分通过待 B 路径设计评审；D-07 P2 不阻断。D-09 三次 CI green `46407896191`/`46407906639`/`46410225982`、四步真跑 `FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志。**不写"M1 全 P1 通过"**） |
 | 责任人 | zeek.zhao |
 | 生效日期 | 2026-11-28 |
 | 上游 | `docs/m1/plan.md`（YP-M1-PLAN-001）§5 验收矩阵、§7；基线 `m0.1.3` |
@@ -46,6 +46,7 @@
 - `m1.3`：annotated tag，指向 M1.3 剩余 P1 收口最终提交（含本文档 v1.4；CI E2E 复验基于 digest pin 后的 workflow）；标签说明"M1.3 remaining-P1 close; D-01 devshell pty + D-08 check-layer pass; D-02 ide-sdk still partial (this pin eSDK upstream does not register it, DEV-M1-002 kept) — NOT all P1 passed; prewarm image pinned by digest"；按提示词 §6.2 打、push。`m1.0`/`m1.1`/`m1.2` 不动。
 - `release-m1`：仅快进到 `m1.3` 同一提交，无 `--force`；`m1.0`/`m1.1`/`m1.2`/`m1.3` 指向不同提交，均保留。
 - `m0.1.3` 及之前所有 tag 冻结不动；M2 从 `m1.3` 拉（本轮不建 M2，需人类确认剩余偏离 D-02）。
+- `m1.4`：**未打（YP-M1-AI-004 §4 不满足）**。D-08 进 CI 已实证通过，但 D-02 经人类 2026-12-01 选 B「继续修/换 pin」（非接受偏离、非通过），无最终结论；故不打 `m1.4`、`release-m1` 停在 `m1.3`（`f960e8c`）、`m1.0`~`m1.3` 全不动、不启 M2。代码改动在 `feat-m1.4-d08-ci`（`24dcac3`）；见 §11 与 `reviews/DES-D02-ide-sdk-pin.md`。
 - tag 对象 SHA、CI 状态与收口见 `docs/m1/reviews/RV-M1-S6.md`、本文 §9（m1.2）与 §10（m1.3）。
 
 ## 4. 已知口径与未决（如实）
@@ -159,3 +160,32 @@
 **D 组最终结论**：D-01/03/04/05/06/08/09 通过；**D-02 部分通过（ide-sdk 本 pin 上游 eSDK 不提供，DEV-M1-002 保留）**；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成。**因 D-02 仍偏离，不写"M1 全 P1 通过"。**
 
 **发布（见 §3）**：打 `m1.3` annotated tag（message 写明 D-02 仍偏离）、`release-m1` 快进；`m1.0`/`m1.1`/`m1.2` 不动；M2 从 m1.3 拉，本轮不启动、不写 M2 代码。
+
+## 11. M1.4 D-08 进 CI 与 D-02 决策（2026-12-01）
+
+> 本节基于 RV-M1-AUDIT-003 与提示词 YP-M1-AI-004。修正 D-08 判据（补「进 CI」）、把 `yocto-check-layer` 真正接入 CI（正向门禁 + 坏层负向控制），并按人类决定处理 D-02。
+
+**S9.0 判据修正（不改历史 tag）**：
+- `plan` §5 D-08 判据补「`m1-dev.yml` 必须有 `check-layer` job 真实执行正/负向，job 非 0 时 CI 失败并输出失败用例/位置」，并标 M1.3 按旧判据、M1.4 重判。
+- 本文档 §1 D-08 结论保留 M1.3「按旧 plan 判据通过」原文，旁注 PRD 要求 CI、M1.4 重判（§11）；不删历史、不冒充 M1.3 已满足 PRD。
+- `traceability` D-08 行保留本地证据、补 M1.4 CI run id（见下）。
+- `m1.3` tag message 不改；更正仅在本文档与 M1.4 记录。
+
+**S9.1 CI 实现**：
+- 新增 `scripts/ci/check-layer-ci.sh`（wrapper，不改 `check-layer.sh` 既有正/负向语义）：正向对 `meta-yp-distro` 断言核心用例全绿，负向控制复制真实层、删 `README` 后断言被拒绝；两者同时成立才输出 `CHECK_LAYER_CI_OK positive=PASS|PARTIAL negative_control=REJECTED`（rc=0），否则输出 `CHECK_LAYER_CI_FAIL` + 失败用例/位置（rc=1）。日志落 `/work/e2e/check-layer-{positive,negative}.log`。
+- 修复 `check-layer.sh` 两处日志解析 bug：wrynose 的 yocto-check-layer 用例结果分两行（`INFO: test_x (...)` + `INFO:  ... ok`），原单行 grep 导致 `core_ok=0`；改用 `case_result()` 解析状态字，保留原注释声明的 6/7 `PARTIAL` 判据，不放宽。`test_signatures` 的 `bitbake -S lockedsigs world` 在受限资源下超时，按既有 `RESOURCE_PARTIAL` 口径记 `PARTIAL`（不冒充全绿、不判失败）。
+- `.github/workflows/m1-dev.yml` 新增 `check-layer` job（`needs: gate`，hosted `ubuntu-latest`，digest pin 镜像 + `GHCR_PAT` + `git archive` 复制 + always 上传日志）；`workflow_dispatch` 增加 `negative_control` 布尔输入，仅在 dispatch run 容器内删 `README` 注入坏层，不污染仓库。
+- 本地预验证（非 CI，不冒充）：容器内正向 `CHECK_LAYER_CI_OK positive=PARTIAL negative_control=REJECTED` rc=0；删 `README` 负向注入 `CHECK_LAYER_CI_FAIL ... fail_cases=[test_readme]` rc=1。
+
+**S9.1 CI 实证（hosted runner，权威证据）**：
+
+| run | event | sha | gate | check-layer | e2e | 关键日志 |
+|---|---|---|---|---|---|---|
+| `46668456062` | push | `24dcac3` | success | **success** | success | check-layer job `142716854030`：`PREWARM_IMAGE_BYTES=9661460343`（digest pin 拉取）；`CHECK_LAYER_OK positive=PARTIAL negative=PASS`、`core_ok=7/7`；`CHECK_LAYER_CI_NEGATIVE negative_control=REJECTED reason=[test_readme FAIL (README removed)]`；**`CHECK_LAYER_CI_OK positive=PARTIAL negative_control=REJECTED`** |
+| `46668524068` | `workflow_dispatch negative_control=true` | `24dcac3` | success | **failure（预期）** | success | check-layer job `142717117020`：`NEGATIVE_CONTROL_INJECTED removed=meta-yp-distro/README`；`CASE test_readme -> FAIL`、`CORE_FAIL case=test_readme`；**`CHECK_LAYER_CI_FAIL positive check failed rc=1 core_ok=6/7 fail_cases=[test_readme]`**——job 失败并指出用例/位置，满足 PRD「层引入不合规写法时 CI 失败并指出位置」；此 fail 是预期负向证据，不冒充 green |
+
+**S9.2 D-02 决策（人类，2026-12-01）**：用户明确选择 **B（继续修 / 换 pin）**。根因依旧：`ide_sdk.py` 存在，但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return`，eSDK installer 下故意不注册 `ide-sdk`，`--help` rc=2（`IDE_SDK_UNAVAILABLE`）。按 YP-M1-AI-004 §3「选 B 先开设计评审，不直接改」，本轮**不 hack 包装器、不换 pin、不写实现**，另开 D-02 B 路径设计评审（`docs/m1/reviews/DES-D02-ide-sdk-pin.md`）。D-02 仍为部分通过，`DEV-M1-002` 保留。
+
+**D 组结论（M1.4）**：D-01/03/04/05/06/08/09 通过（D-08 按 PRD 进 CI 实证通过）；D-02 部分通过（人类选 B，待设计评审与后续 pin 验证）；D-07 P2 不阻断。**不写「M1 全 P1 通过」。**
+
+**发布口径（按 YP-M1-AI-004 §4）**：D-02 未取得最终结论（既不通过、也非「人类接受偏离」，而是继续修），**不打 `m1.4` tag**、`release-m1` 停在 `m1.3`（`f960e8c`）、`m1.0`~`m1.3` 全不动、**不启动 M2**。代码改动已落在 `feat-m1.4-d08-ci`（`24dcac3`），待 D-02 B 路径有结论后再决定发布。
