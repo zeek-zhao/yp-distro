@@ -16,3 +16,14 @@
 > **M1.2 后续补证（2026-11-30，本地 32c/128G 预热镜像，非 CI）**：① D-07 bblock：在完整 build env 下 `bblock m4` 生成 lockfile 含 22 条 `m4:*` 锁定签名、`bblock -r m4` 解锁后清零（`artifacts/m1/d07-d08/bblock-smoke.log`）——此前 8G 沙箱 `P2_UNVERIFIED` 的核心能力已补证；D-07 为 P2 可选、不阻断 M1，结论仍按不进 gate 口径。② D-08 `test_world`：`bitbake -S none world` 在 32c/128G 下 3m23s rc=0，2007 recipes 解析 0 errors、写出 task signature files（`artifacts/m1/d07-d08/test-world.log`）——此前 8G 沙箱卡住的 `RESOURCE_PARTIAL` 子项已补证。③ 上述均为本地证据，不改变 D 组 CI 判据与 M1 出口结论；D-01/02（devshell/ide-sdk）、D-09（CI 3/3）偏离保留。本地真跑四步全绿见 ISS-M1-004（`FOUR_STEP_OK steps=1,2,3,4`，仍非 CI 证据）。
 
 > **M1.2 D-09 闭环说明（2026-11-30，覆盖 DEV-M1-003/004）**：授权到位后解除两卡点——GHCR 私有包 403 用 repo secret `GHCR_PAT`（PAT `read:packages`）登录解决；18.95G>14G 用瘦身镜像 12.04G（eSDK sstate symlink 去重 + 裁 linux-yocto.git 4.1G，devtool 仍 100% 命中）解决，并修 workflow 两处被 403 掩盖的代码 bug（ISS-M1-004 R5/R6）。连续 3 次真实 CI run（`46407896191`/`46407906639`/`46410225982`，同一 HEAD `f8e07b4`）gate+e2e 全 green、四步真跑、`FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志。**D-09 升为通过，DEV-M1-003/004 闭环**；按提示词 §6.2 打 m1.2、release-m1 快进。D-01（devshell）、D-02（ide-sdk 本 pin 不存在）仍保留偏离；D-08 test_world 已本地补证但整项仍记部分通过。瘦身代价（kernel sstate miss 需联网 git-clone）见 S7 R7b，如实保留。
+
+> **偏离项当前状态权威表（M1.3，2026-12-01；上表为创建时历史条件，不改写）**：
+>
+> | 偏离 | 当前状态 | 依据 |
+> |---|---|---|
+> | DEV-M1-001 | **Closed（m1.3）**：`recipetool` 子项已补证（M1.2 build env `--help`/`create` rc=0），devshell/python devshell 子项 M1.3 真 pty 补证通过（`DEVSHELL_PTY_OK`/`PY_DEVSHELL_OK`/rc=0） | 本文件 M1.2 说明；traceability D-01；evidence/devshell-pty-20261201.txt；acceptance §10 |
+> | DEV-M1-002 | **Open / Partially（保留，不强行关闭）**：根因确凿——`ide_sdk.py` 在 eSDK 存在，但本 pin 上游 `register_commands()` `if context.fixed_setup: return` 使 eSDK 下故意不注册（bootstrapping 未实现）；`--help` rc=2。按提示词 §3.2 情形3 保留 | M1.3 §3 根因调查与 evidence/ide-sdk-20261201.txt；acceptance §10 |
+> | DEV-M1-003 | **Closed（m1.2）** | D-09 连续 3 次 CI green、四步真跑；RV-M1-S7 §3.3b、acceptance §9 |
+> | DEV-M1-004 | **Closed（m1.2）** | GHCR_PAT + 12.04G 瘦身镜像解决 403/14G；RV-M1-S7 §3.3b、acceptance §9 |
+>
+> 历史条件行（上表）保留作为偏离来源证据；本状态表为当前结论，未来 AI 不得据历史行重复做 D-09。

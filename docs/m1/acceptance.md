@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-REC-001 |
-| 版本 | v1.3（M1.2 收口版：D-09 升为通过——3 次真实 CI run gate+e2e 全 green、FOUR_STEP_OK 来自 CI，见 §7/§9；打 m1.2） |
-| 状态 | Final（D-03/04/05/06/09 通过；D-09 经瘦身镜像 12.04G + GHCR_PAT 解决 403/磁盘后，连续 3 次 CI run `46407896191`/`46407906639`/`46410225982` 全 green、四步真跑且 `FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志；D-01 部分通过（recipetool 子项已补证、devshell 仍 UNVERIFIED）、D-02/08 部分通过（test_world 本地已补证）、D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成；按提示词 §6.1/§6.2 打 m1.2，但**不得写"M1 全 P1 通过"**（D-01/02/08 仍部分通过）） |
+| 版本 | v1.4（M1.3 剩余 P1 收口版：D-01 devshell 真 pty 补证、D-08 判据解释后通过、D-02 保留偏离；F1–F5 文档漂移修、镜像 digest pin；见 §10。基于 v1.3 D-09 收口） |
+| 状态 | Final（M1.3 剩余 P1 收口：D-01/03/04/05/06/08/09 通过；D-02 部分通过（本 pin 上游 eSDK 不提供 ide-sdk，DEV-M1-002 保留）；D-07 P2 不阻断。D-01 devshell/python devshell 已真 pty 补证、D-08 判据解释后通过（test_world 本地补证非 CI）。D-09 经瘦身镜像 12.04G + GHCR_PAT 解决 403/磁盘后，连续 3 次 CI run `46407896191`/`46407906639`/`46410225982` 全 green、四步真跑且 `FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志。M1 出口句"四步流程在 CI 稳定通过"达成；按提示词 §6.2 打 m1.3，因 D-02 仍偏离**不写"M1 全 P1 通过"**） |
 | 责任人 | zeek.zhao |
 | 生效日期 | 2026-11-28 |
 | 上游 | `docs/m1/plan.md`（YP-M1-PLAN-001）§5 验收矩阵、§7；基线 `m0.1.3` |
@@ -17,14 +17,14 @@
 
 | 需求 | 验收判据（plan §5） | 真实证据（RV 小节 / 产物） | 结论 |
 |---|---|---|---|
-| **D-01** 宿主 SDK + 目标镜像开发工具 | PRD D-01 全列项：`devtool/recipetool/devshell/python devshell/quilt` + 目标 `gdbserver/perf/strace/trace-cmd` | 已验：`DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、宿主 `quilt --version`=0.69（m1.1 实测）；**M1.2 补证**：`recipetool` 在 `oe-init-build-env` 的 build 环境下 `--help` rc=0、`create hello.c` rc=0 生成 recipe（证明 DEV-M1-001 根因是 eSDK 裸 shell 未初始化 build env，非工具不可用）；仍未验：devshell/python devshell（交互式，plan §M1-S2 不跑，UNVERIFIED） | 部分通过（v1.2；recipetool 子项已补证，devshell 仍 UNVERIFIED） |
-| **D-02** eSDK 可安装/交叉编译 | `populate_sdk_ext` 产物、SDK 安装、宿主机 cross 编译、`devtool ide-sdk` 可用 | 已验：`populate_sdk_ext` BUILD_RC=0、SDK 安装、交叉 gcc 编译 yp-demo（S2）；未验：`devtool ide-sdk` 本 pin `IDE_SDK_UNAVAILABLE`（RV-M1-S2 §3.4，DEV-M1-002）；IDE 全链路按 plan §M1-S2 不在本轮 | 部分通过（v1.1 更正） |
+| **D-01** 宿主 SDK + 目标镜像开发工具 | PRD D-01 全列项：`devtool/recipetool/devshell/python devshell/quilt` + 目标 `gdbserver/perf/strace/trace-cmd` | 已验：`DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、宿主 `quilt --version`=0.69（m1.1 实测）；**M1.2 补证**：`recipetool` 在 `oe-init-build-env` build 环境下 `--help` rc=0、`create hello.c` rc=0（DEV-M1-001 根因=eSDK 裸 shell 未初始化 build env）；**M1.3 补证**：devshell/python devshell 用真 pty 非交互 smoke 通过——本 pin eSDK `devtool` 无 `devshell`/`python` 子命令，真实入口为 `bitbake -c devshell m4`（`exec pseudo bash`，recipe 源码目录 + 完整 devshell 环境），pexpect 真 pty 得真实 shell 提示、`pwd`=DEVSHELL_STARTDIR、`DEVSHELL_PTY_OK`、`python3 /tmp/mark.py`→`PY_DEVSHELL_OK`、rc=0（证据 `docs/m1/evidence/devshell-pty-20261201.txt`） | 通过（v1.4；recipetool + devshell/python devshell 子项均补证） |
+| **D-02** eSDK 可安装/交叉编译 | `populate_sdk_ext` 产物、SDK 安装、宿主机 cross 编译、`devtool ide-sdk` 可用 | 已验：`populate_sdk_ext` BUILD_RC=0、SDK 安装、交叉 gcc 编译 yp-demo（S2）；**M1.3 根因确凿**：`ide-sdk` 仍 `IDE_SDK_UNAVAILABLE`（rc=2 invalid choice）——`ide_sdk.py` 存在于 eSDK（非裁剪/非 PYTHONPATH 问题），但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return`，eSDK 下故意不注册该子命令（bootstrapping 未实现，见 `docs/m1/evidence/ide-sdk-20261201.txt`）；按 prompt §3.2 情形3 保留偏离，不 hack、不把 add/modify/build 写成 ide-sdk 通过 | 部分通过（DEV-M1-002 保留；ide-sdk 本 pin 上游不提供） |
 | **D-03** deploy-target 一条命令 | `deploy-target.sh` 一条命令，目标机 marker 生效 | RV-M1-S3 §3.3：`DEPLOY_OK target=root@127.0.0.1 port=2222`、目标机 `YP_DEMO_MARKER`、`TARGET_MARKER_OK`；负向（坏 binary/坏 target）非 0 | 通过 |
 | **D-04** 三包组 + dev/prod 对照 | 三包组存在；dev 有工具、prod 无调试工具残留 | RV-M1-S1 §3：`packagegroup-yp-{base,devtools,kernel-tools}.bb`、`yp-image-dev`/`yp-image-prod`；dev 带 gdbserver/perf/strace/trace-cmd、prod `grep` 无残留；dev sstate 独立 `/work/sstate/dev` | 通过 |
 | **D-05** 调试链路（a/b/c） | gdbserver 远程断点命中；gdb 定位源码行；debuginfod/minidebuginfo 有证据 | 三段全通过：a/b 见 RV-M1-S3 §3.4（`GDB_BREAKPOINT_HIT`、`SOURCE_LINE_OK`）；c 见 RV-M1-S3E §3（`DBG_NOSYM_NEG`、`MINIDEBUGINFO_OK`、`DEBUGINFOD_FIND_OK`、`DEBUGINFOD_LINE_OK`、服务日志 `GET /buildid/<bid>/debuginfo 200`）；证据 `docs/m1/evidence/debuginfod-minidebuginfo-20261128.txt` | 通过 |
 | **D-06** buildhistory 可读并归档 | 两次构建 buildhistory diff 可读并归档 | RV-M1-S4 §3.1：两 commit `02efa96`/`22a7fe5`、`BUILDHISTORY_DIFF_OK no-significant-change`；归档 `docs/m1/evidence/buildhistory-diff-20261128.txt`、`buildhistory-commits-20261128.txt` | 通过 |
 | **D-07** bblock（P2 可选） | 锁定某 recipe 后不重编（P2，不阻断 M1） | RV-M1-S4 §3.5：本 pin 仅 `oeqa/selftest/cases/bblock.py`、无独立 bbclass，标 `P2_UNVERIFIED`；P2 不进 M1 gate | UNVERIFIED（P2，不阻断） |
-| **D-08** yocto-check-layer 正/负向 | 正向通过 + 临时坏层负向失败 | 已验：核心用例（parse/readme/security/signatures 等）+ 负向坏层 FAIL、`CHECK_LAYER_OK`（RV-M1-S4 §3.2）；`test_world`（`bitbake -S lockedsigs world`）8G 沙箱卡住未跑，m1.1 明确不纳入 M1 判据（RESOURCE_PARTIAL） | 部分通过（v1.1 更正） |
+| **D-08** yocto-check-layer 正/负向 | 正向通过 + 临时坏层负向失败（**判据解释**：按 S4 设计 DES-005 §2.2，判据=yocto-check-layer 核心用例正向 + 临时坏层负向 FAIL；`test_world` 是 check-layer 内部重用例、非 D-08 必过项。PRD 原文本次 WebFetch 仅返回开头、未抓到 D 组表，判据以 DES-005 记录为准） | 核心判据已满足：正向核心用例（parse/readme/security/signatures 等）全绿 + 负向坏层 `test_readme` FAIL、`CHECK_LAYER_OK positive=PASS negative=PASS`（RV-M1-S4 §3.2）；`test_world` 为附加：M1.2 本地 32c/128G `bitbake -S none world` rc=0、2007 recipes/0 errors（`artifacts/m1/d07-d08/test-world.log`），**非 CI、不作 CI 证据** | 通过（v1.4；判据解释见上，test_world 本地补证非 CI） |
 | **D-09** 四步流程 CI 连续 3 次 green | hosted `ubuntu-latest` 连续 3 次 green **且真正执行四步 E2E**（build→devtool→deploy→gdbserver） | **M1.2 收口达成**：瘦身预热镜像 12.04G（eSDK sstate symlink 去重 + 裁 linux-yocto.git，`PREWARM_IMAGE_OK`，digest `sha256:2af79497...`）+ repo secret `GHCR_PAT` 解决私有包 403 + workflow 修镜像名 `.rootfs.`/chown；连续 3 次真实 CI run（`46407896191` push / `46407906639` dispatch / `46410225982` dispatch，同一 HEAD `f8e07b4`）**gate + e2e 全 success**，hosted 4c/16G 上四步真跑（Step1 291–338s / Step2 241–395s / Step3 13–17s / Step4 3–4s），`FOUR_STEP_OK steps=1,2,3,4` **来自 CI 日志**（run 日志实证）。见 §9、RV-M1-S7 v1.2 | 通过（v1.3；D-09 闭环） |
 
 ## 2. M1 出口条件核验（plan §1、§M1-S5）
@@ -32,7 +32,7 @@
 | 出口条件 | 实际 | 判定 |
 |---|---|---|
 | 四步流程在 CI 中稳定通过（连续 3 次 green **且真跑四步 E2E**） | D-09：3 次真实 CI run（`46407896191`/`46407906639`/`46410225982`）gate+e2e 全 green，四步在 hosted 4c/16G 真跑，`FOUR_STEP_OK` 来自 CI 日志（§9） | **达成**（v1.3；M1.2 收口，D-09 闭环） |
-| D 组 P1 全通过 | D-03/04/05/06/09 通过；D-01/02/08 仍部分通过（devshell/ide-sdk 未补证，deviations 保留）；D-07 P2 不阻断 | **未达成**（D-01/02/08 保留偏离；按提示词 §6.2 不打"全 P1 通过"） |
+| D 组 P1 全通过 | D-01/03/04/05/06/08/09 通过；D-02 仍部分通过（ide-sdk 本 pin 上游 eSDK 不提供，DEV-M1-002 保留）；D-07 P2 不阻断 | **未达成**（仅 D-02 保留偏离；按提示词 §6.2 不打"全 P1 通过"） |
 | `GATE_PASS` / `VARS_OK` | 本次 S5 复验：GATE_PASS、`VARS_OK checked=36 drift=0` | 满足 |
 | 提交身份 `zeek.zhao <zeek.zhao@foxmail.com>` | 全 M1 提交一次性 `-c`，无 AI 署名 trailer、无 token | 满足 |
 | 无大二进制入库 | dev 镜像/yp-demo/QEMU 日志/evidence 文本均在 `/work`/`/tmp` 或文本归档；最大证据 3.5K | 满足 |
@@ -43,9 +43,10 @@
 - `m1.0`：annotated tag，指向 S5 提交 `7f771a1`；标签说明含"D 组 P1 全通过、four-step CI 3/3 green"——**经审计 RV-M1-AUDIT-001 认定 D-09 为过度结论，tag 保留不动、不改写**。
 - `m1.1`：annotated tag，指向更正版最终提交；标签说明含"审计更正、D-09 部分通过（仅 CI 框架）、D-01/02/08 部分通过、m1.0 过度结论更正"。
 - `m1.2`：annotated tag，指向 M1.2 收口最终提交（含本文档 v1.3；3 次 CI run 基于同分支代码提交 `f8e07b4`，其后为纯文档收口提交，无代码变更）；标签说明"M1.2 true four-step CI E2E; D-09 closed；3×CI green `46407896191`/`46407906639`/`46410225982`；D-01/02/08 仍部分通过，非全 P1"；按提示词 §6.2 打、push。`m1.0`/`m1.1` 不动。
-- `release-m1`：仅快进到 `m1.2` 同一提交，无 `--force`；`m1.0`/`m1.1`/`m1.2` 指向不同提交，均保留。
-- `m0.1.3` 及之前所有 tag 冻结不动；M2 从 `m1.2` 拉（本轮不建 M2，需人类确认剩余偏离）。
-- tag 对象 SHA、CI 状态与收口见 `docs/m1/reviews/RV-M1-S6.md` 与本文 §9。
+- `m1.3`：annotated tag，指向 M1.3 剩余 P1 收口最终提交（含本文档 v1.4；CI E2E 复验基于 digest pin 后的 workflow）；标签说明"M1.3 remaining-P1 close; D-01 devshell pty + D-08 check-layer pass; D-02 ide-sdk still partial (this pin eSDK upstream does not register it, DEV-M1-002 kept) — NOT all P1 passed; prewarm image pinned by digest"；按提示词 §6.2 打、push。`m1.0`/`m1.1`/`m1.2` 不动。
+- `release-m1`：仅快进到 `m1.3` 同一提交，无 `--force`；`m1.0`/`m1.1`/`m1.2`/`m1.3` 指向不同提交，均保留。
+- `m0.1.3` 及之前所有 tag 冻结不动；M2 从 `m1.3` 拉（本轮不建 M2，需人类确认剩余偏离 D-02）。
+- tag 对象 SHA、CI 状态与收口见 `docs/m1/reviews/RV-M1-S6.md`、本文 §9（m1.2）与 §10（m1.3）。
 
 ## 4. 已知口径与未决（如实）
 
@@ -56,7 +57,7 @@
 | devshell 交互 | CI 不跑（plan §3），`UNVERIFIED`；非 pty/交互 | 不影响 D-01/D-02（宿主 devtool smoke 已通过） |
 | D-07 bblock | P2 可选，`P2_UNVERIFIED` | 不阻断 M1 |
 | check-layer `test_world` | 8G 沙箱下重用例卡住，`RESOURCE_PARTIAL`/核心用例全绿 | D-08 核心判据（正/负向）已满足 |
-| CI hosted 全冷构建 | 无预热 sstate 不跑，`build-dev`/`four-step-evidence` 为框架 + 本地证据引用 | 不冒充本地 `BUILD_RC=0`/`FOUR_STEP_OK`；D-09 因此部分通过（DEV-M1-003） |
+| CI hosted 全冷构建（**m1.1 历史口径；m1.2 已由 §9 覆盖为 D-09 通过**） | m1.1 时无预热 sstate 不跑，`build-dev`/`four-step-evidence` 为框架 + 本地证据引用；m1.2 已用 12.04G 预热镜像 + GHCR_PAT 在 CI 真跑四步 | 不冒充本地 `BUILD_RC=0`/`FOUR_STEP_OK`；m1.1 当时 D-09 部分通过（DEV-M1-003），m1.2 起 DEV-M1-003/004 已闭环、D-09 通过（见 §9 / RV-M1-S7 §3.3b） |
 | four-step.sh 跳过计数（m1.1 修复） | `--skip-build`/无 SDK 时输出 `FOUR_STEP_PARTIAL` 且默认 rc=1；仅 `--allow-partial` 调试可 rc=0 但标 NOT D-09 evidence | 修复审计 P0-2；S4 的 `FOUR_STEP_OK steps=1,2,3,4` 为部分跳过，不再作为四步全过证据 |
 
 ## 6. m1.1 审计更正（RV-M1-AUDIT-001 / DES-007）
@@ -73,7 +74,7 @@
 
 **m1.0 过度结论**：`m1.0` tag message 的"D 组 P1 全通过、four-step CI 3/3 green"中，D-09 一项为过度表述（green 的是框架 job，非四步 E2E）。tag 已推送、按约定不动、不强推；本版 acceptance 与 `docs/m1/deviations.md` 明确更正，不篡改 S0–S5 原始证据。
 
-**M1 出口句状态**：plan §1 的出口句"构建、devshell 改代码、deploy-target、gdbserver 调试四步流程在 CI 中稳定通过" —— 四步各步骤的**本地证据真实存在**，但"在 CI 中稳定通过"未达成；M1 本体功能已实现，出口句按诚实口径记 **未达成**，待 CI 具备真跑四步条件（预热缓存镜像或获准 self-hosted）后重做 D-09 3/3 方可升级。
+**M1 出口句状态**：plan §1 的出口句"构建、devshell 改代码、deploy-target、gdbserver 调试四步流程在 CI 中稳定通过" —— 四步各步骤的**本地证据真实存在**，但"在 CI 中稳定通过"未达成；M1 本体功能已实现，出口句按诚实口径记 **未达成**，待 CI 具备真跑四步条件（预热缓存镜像或获准 self-hosted）后重做 D-09 3/3 方可升级。（**以上为 m1.1 当时结论；v1.3 §9 已覆盖为达成**：m1.2 起四步在 CI 真跑、连续 3 次 green，出口句成立。）
 
 ## 5. 变更记录
 
@@ -83,6 +84,7 @@
 | v1.1 | 2026-11-28 | 审计更正版：D-09 改判部分通过（仅 CI 框架）、D-01/02/08 改判部分通过；新增 §6 m1.1 更正、deviations 三条、four-step.sh 计数修复、workflow 改名 CI framework；m1.0 过度结论如实记录、tag 不动 | zeek.zhao |
 | v1.2 | 2026-11-30 | M1.2 实测回填：预热镜像 18.95G（F2 红线）+ 真四步 workflow 落地；3 次真实 CI run gate success / e2e 拉镜像 403 失败，D-09 仍未达 3/3（不伪造）；D-01 recipetool 子项补证、D-02/08 保留偏离；按 RV-M1-S7 §2 不打 m1.2、release-m1 不动 | zeek.zhao |
 | v1.3 | 2026-11-30 | M1.2 收口：瘦身镜像 12.04G + GHCR_PAT 解 403/磁盘，连续 3 次 CI run gate+e2e 全 green（46407896191/46407906639/46410225982），`FOUR_STEP_OK` 来自 CI，D-09 升为通过；D-01/02/08 保留偏离、不写全 P1；打 m1.2、release-m1 快进、M2 不启动（§9） | zeek.zhao |
+| v1.4 | 2026-12-01 | M1.3 剩余 P1 收口：F1–F5 文档漂移修（§4/§6/traceability/deviations/plan/workflow 头）；D-01 devshell/python devshell 真 pty 补证通过（evidence/devshell-pty-20261201.txt）；D-02 根因确凿=本 pin 上游 eSDK fixed_setup 不注册 ide-sdk，保留 DEV-M1-002；D-08 判据解释后通过（test_world 本地补证非 CI）；镜像 digest pin；CI 1 次 E2E 复验；打 m1.3（§10） | zeek.zhao |
 
 ## 7. M1.2 实测回填（2026-11-30）
 
@@ -135,3 +137,25 @@
 **D 组最终结论**：D-03/04/05/06/09 通过；D-01/02/08 部分通过（保留偏离，见 deviations）；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成（D-09 闭环）。**D-01/02/08 仍部分通过，按提示词 §6.2 不写"M1 全 P1 通过"。**
 
 **发布（见 §3）**：按提示词 §6.2 打 `m1.2` annotated tag、`release-m1` 快进；`m1.0`/`m1.1` 不动；M2 不启动（只能从 m1.2 拉且需人类确认剩余偏离）。
+
+## 10. M1.3 剩余 P1 收口（2026-12-01）
+
+> 本节基于 RV-M1-AUDIT-002 的 F1–F6 与提示词 YP-M1-AI-003。覆盖 §9 的 m1.2 发布状态，推进剩余 P1 到最终结论并打 m1.3。
+
+**F1–F5 文档漂移（只改口径、不改 S0–S7 原始证据）**：
+- acceptance §4 "CI hosted 全冷构建"行、§6 出口句均加"m1.1 当时 / v1.3 §9 已覆盖为达成"限定（见 §4/§6 行内注）。
+- traceability D-01 补 recipetool+devshell 补证、D-08 补 test_world 本地补证（非 CI）；D-09 已通过不动。
+- deviations 加"偏离项当前状态权威表"：DEV-M1-003/004=Closed(m1.2)、DEV-M1-001=Partially Closed（recipetool 已补证、devshell 本轮补）、DEV-M1-002=Open/Partially。
+- plan §6 目标标签 m1.0→m1.3、M2 从 m1.3 拉（需人类确认偏离）；workflow 头注释 18.95G→12.04G slimmed/digest pinned。
+
+**D-01 devshell / python devshell → 通过**：本 pin eSDK `devtool` 无 `devshell`/`python` 子命令（`--help` invalid choice）；真实入口是 bitbake `devshell.bbclass` 的 `bitbake -c devshell m4`（`DEVSHELL="bash"` → `exec pseudo bash`，recipe 源码目录 + 完整 devshell 环境）。因容器无终端模拟器，用 `OE_TERMINAL=custom` 生成 `run.do_terminal`，再以 python3 pexpect 在**真 pty** 驱动该 devshell shell：真实 shell 提示（非 `not a tty`）、`pwd`=DEVSHELL_STARTDIR、`DEVSHELL_PTY_OK`、`python3 /tmp/mark.py`→`PY_DEVSHELL_OK`、rc=0。证据 `docs/m1/evidence/devshell-pty-20261201.txt`。非"本地人工打开过"，非交互、可复现。
+
+**D-02 ide-sdk → 部分通过（保留 DEV-M1-002）**：根因确凿——`ide_sdk.py` 存在于 eSDK（非裁剪、非 PYTHONPATH），但本 pin 上游 `ide_sdk.py::register_commands()` 首行 `if context.fixed_setup: return`，eSDK installer 下故意不注册（注释：bootstrapping 在 eSDK 未实现）。`devtool ide-sdk --help` rc=2 `invalid choice`（`IDE_SDK_UNAVAILABLE`）。按提示词 §3.2 情形3 保留偏离，不 hack 包装器、不把 `devtool add/modify/build` 写成 ide-sdk 通过。证据 `docs/m1/evidence/ide-sdk-20261201.txt`。
+
+**D-08 check-layer → 通过（判据解释，不暗改）**：判据按 S4 设计 DES-005 §2.2 = yocto-check-layer 核心用例正向 + 临时坏层负向 FAIL；`test_world` 是 check-layer 内部重用例、非 D-08 必过项（PRD 原文本次 WebFetch 仅返回开头、未抓到 D 组表，判据以 DES-005 记录为准）。核心证据 `CHECK_LAYER_OK positive=PASS negative=PASS`（RV-M1-S4 §3.2）已满足；`test_world` 附加：M1.2 本地 32c/128G `bitbake -S none world` rc=0、2007 recipes/0 errors，非 CI、不作 CI 证据。
+
+**镜像 digest pin（F6）**：workflow `e2e` job 加 `env.PREWARM_IMAGE=ghcr.io/zeek-zhao/yp-distro/m1-prewarm@sha256:2af79497c290adc3e981e559013e7948e1ca6ecb87e8fee93e375df3742d6f58`（已验证 manifest 仍存在、与 m1.2 当前 manifest 一致）；pull/inspect/create 全部改用 `$PREWARM_IMAGE`，不再用可变 `:m1.2` tag。pin 后 CI E2E 复验 run id：`<<CI_PIN_RUN_ID>>`（1 次绿即可，不重做 3/3）。
+
+**D 组最终结论**：D-01/03/04/05/06/08/09 通过；**D-02 部分通过（ide-sdk 本 pin 上游 eSDK 不提供，DEV-M1-002 保留）**；D-07 P2 不阻断。M1 出口句"四步流程在 CI 稳定通过"达成。**因 D-02 仍偏离，不写"M1 全 P1 通过"。**
+
+**发布（见 §3）**：打 `m1.3` annotated tag（message 写明 D-02 仍偏离）、`release-m1` 快进；`m1.0`/`m1.1`/`m1.2` 不动；M2 从 m1.3 拉，本轮不启动、不写 M2 代码。

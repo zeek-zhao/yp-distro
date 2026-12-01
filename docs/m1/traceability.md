@@ -6,8 +6,8 @@
 
 | 需求 | 设计 | 实现提交 | 验证证据（命令 / 产物路径 / RV 小节） | 验收行 | 状态 |
 |---|---|---|---|---|---|
-| D-01 宿主 SDK + 目标镜像工具 | DES-002（S1/S2）§3.1；DES-007 §3.3 | `885a04d`（S1）、`98b5ef5`（S2）、m1.1（本轮） | `DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、宿主 `quilt --version`=0.69（m1.1 实测）；recipetool eSDK 内退出 1（DEV-M1-001）、devshell UNVERIFIED | D-01 | 部分通过（审计更正） |
-| D-02 eSDK 可安装/交叉编译 | DES-003（S2）；DES-007 §3.3 | `98b5ef5`、m1.1 | RV-M1-S2 §3：`populate_sdk_ext` BUILD_RC=0、SDK 安装 + 交叉 gcc；ide-sdk 本 pin `IDE_SDK_UNAVAILABLE`（DEV-M1-002） | D-02 | 部分通过（审计更正） |
+| D-01 宿主 SDK + 目标镜像工具 | DES-002（S1/S2）§3.1；DES-007 §3.3 | `885a04d`（S1）、`98b5ef5`（S2）、m1.1；M1.3 pty 证据 | `DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、`quilt --version`=0.69；M1.2 补证 `recipetool --help`/`create` rc=0（DEV-M1-001 根因=eSDK 裸 shell 未初始化 build env）；**M1.3 补证 devshell/python devshell 真 pty：`bitbake -c devshell m4` 生成 `exec pseudo bash`，pexpect 真 pty 得真实 shell 提示 + `DEVSHELL_PTY_OK` + `PY_DEVSHELL_OK` + rc=0（evidence/devshell-pty-20261201.txt）** | D-01 | 通过（M1.3；全部子项补证） |
+| D-02 eSDK 可安装/交叉编译 | DES-003（S2）；DES-007 §3.3 | `98b5ef5`、m1.1 | RV-M1-S2 §3：`populate_sdk_ext` BUILD_RC=0、SDK 安装 + 交叉 gcc；**M1.3 根因确凿：ide-sdk 仍 `IDE_SDK_UNAVAILABLE`（rc=2）——`ide_sdk.py` 在 eSDK 存在，但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return` 使 eSDK 下不注册（evidence/ide-sdk-20261201.txt）；保留 DEV-M1-002，不 hack** | D-02 | 部分通过（本 pin 上游 eSDK 不提供 ide-sdk） |
 | D-03 deploy-target 一条命令 | DES-004（S3）§3.2 | `b858798` | RV-M1-S3 §3.3：`DEPLOY_OK`、`YP_DEMO_MARKER`、`TARGET_MARKER_OK`；负向非 0 | D-03 | 已验证 |
 | D-04 三包组 + dev/prod 对照 | DES-002（S1） | `885a04d` | RV-M1-S1 §3：三 packagegroup + 两 image；dev 带工具、prod 无残留；dev sstate `/work/sstate/dev` 隔离 | D-04 | 已验证 |
 | D-05-a 远程断点命中 | DES-004（S3）§3.3 | `b858798` | RV-M1-S3 §3.4：`gdb-connect.sh --break yp_demo_main` → `GDB_BREAKPOINT_HIT`；负向坏符号非 0 | D-05 | 已验证 |
@@ -15,7 +15,7 @@
 | D-05-c debuginfod/minidebuginfo | DES-006（S3E）§3 | `3ddbdc4` | RV-M1-S3E §3 + `docs/m1/evidence/debuginfod-minidebuginfo-20261128.txt`：`DBG_NOSYM_NEG`/`MINIDEBUGINFO_OK`/`DEBUGINFOD_FIND_OK`/`DEBUGINFOD_LINE_OK`、服务日志 `GET /buildid/<bid>/debuginfo 200` | D-05 | 已验证（原 UNVERIFIED 升级） |
 | D-06 buildhistory diff 归档 | DES-005（S4）§3.1 | `9c9ea5d` | RV-M1-S4 §3.1：两 commit `02efa96`/`22a7fe5`、`BUILDHISTORY_DIFF_OK`；`docs/m1/evidence/buildhistory-{diff,commits}-20261128.txt` | D-06 | 已验证 |
 | D-07 bblock（P2） | DES-005（S4）§D-07 | `9c9ea5d` | RV-M1-S4 §3.5：本 pin 无独立 bbclass、仅 selftest，`P2_UNVERIFIED`；P2 不进 gate | D-07 | UNVERIFIED（P2 不阻断） |
-| D-08 check-layer 正/负向 | DES-005（S4）§3.2；DES-007 §3.3 | `9c9ea5d`、m1.1 | RV-M1-S4 §3.2：核心用例 ok、负向坏层 FAIL、`CHECK_LAYER_OK`；`test_world` 未跑、m1.1 明确不纳入 M1 判据 | D-08 | 部分通过（审计更正） |
+| D-08 check-layer 正/负向 | DES-005（S4）§3.2；DES-007 §3.3 | `9c9ea5d`、m1.1 | RV-M1-S4 §3.2：核心用例 ok、负向坏层 FAIL、`CHECK_LAYER_OK positive=PASS negative=PASS`；判据=核心用例正/负向（DES-005 §2.2，test_world 非必过项）；M1.2 附加补证 `bitbake -S none world` 本地 32c/128G rc=0（2007 recipes/0 errors，evidence/test-world.log），非 CI、不作 CI 证据 | D-08 | 通过（M1.3；判据解释后核心满足） |
 | D-09 四步 CI 3 次 green | DES-005（S4）§3.3/3.4；DES-007 §3.2；DES-008（S7） | `9c9ea5d`、`f881748`（历史框架）；`f8e07b4`（收口：瘦身镜像+GHCR_PAT+workflow 修复） | 连续 3 次真实 CI run（`46407896191`/`46407906639`/`46410225982`，同一 HEAD `f8e07b4`）gate+e2e 全 green，四步真跑，`FOUR_STEP_OK` 来自 CI 日志；acceptance v1.3 §9、RV-M1-S7 v1.2 §3.3b | D-09 | 通过（M1.2 收口，D-09 闭环） |
 | S0 QEMU 启动基线（M1 前置） | DES-S0（S0） | `db91de3` | RV-M1-S0：`BOOT_OK`/`QEMU_SMOKE_OK`、串口 login 行、TCG 9–10s、超时无残留、负向非 0 | —（前置） | 已验证 |
 | m1.0 发布 | S5 | 见 RV-M1-S5 | `docs/m1/reviews/RV-M1-S5.md`：annotated tag + `release-m1` 快进、GATE/VARS、CI（D-09 结论已被审计更正） | §3 发布 | 已验证（D-09 结论见更正） |

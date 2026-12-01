@@ -1,0 +1,37 @@
+# M1.3 D-02 · devtool ide-sdk root-cause evidence (2026-12-01)
+
+# Result: IDE_SDK_UNAVAILABLE (unchanged). D-02 remains PARTIAL / DEV-M1-002 stays OPEN.
+# We do NOT count devtool add/modify/build as ide-sdk, and we do NOT hack the
+# wrapper to make --help show a subcommand whose backend is unimplemented.
+
+## Reproduction
+$ source /work/yp-sdk-test/environment-setup-x86-64-v3-poky-linux
+$ devtool ide-sdk --help ; echo rc=$?
+rc=2
+devtool: error: argument <subcommand>: invalid choice: 'ide-sdk' (choose from
+'build', ..., 'modify', ..., 'configure-help')   # ide-sdk NOT in the list
+
+## Root cause (definitive, from this pin's source)
+- eSDK `devtool` = /work/yp-sdk-test/layers/openembedded-core/scripts/esdk-tools/devtool
+  (symlink -> ../devtool). It discovers plugins via scriptutils.load_plugins()
+  over `<bbpath>/lib/devtool` + `<scripts_path>/lib/devtool`.
+- `ide_sdk.py` IS present and byte-compiled in the eSDK:
+  /work/yp-sdk-test/layers/openembedded-core/scripts/lib/devtool/ide_sdk.py
+  (+ __pycache__/ide_sdk.cpython-314.pyc). So it is NOT a packaging/crop loss,
+  and NOT a PYTHONPATH/wrapper problem.
+- `devtool` sets `is_fixed_setup = True` for an eSDK-installer setup (devtool
+  L241/L247/L252), and passes `Context(fixed_setup=is_fixed_setup, ...)` (L302).
+- `ide_sdk.py::register_commands()` (L1227-1237) begins with:
+      if context.fixed_setup:
+          return
+  with an explicit upstream comment: running ide-sdk from an eSDK-installer
+  setup "would require skipping the bootstrapping ... This would be possible.
+  But it is not implemented." -> the plugin deliberately does NOT register
+  the `ide-sdk` subcommand under a fixed (eSDK) setup.
+
+## Conclusion
+This pin's upstream Yocto intentionally disables `devtool ide-sdk` in the eSDK
+installer context; the subcommand is genuinely unavailable here. Per M1.3 prompt
+§3.2 case 3, keep DEV-M1-002 open and D-02 partial; do not fake --help or claim
+IDE full-chain support. If a later pin registers ide-sdk for fixed setups,
+re-take `devtool ide-sdk --help` (rc=0) and upgrade then.

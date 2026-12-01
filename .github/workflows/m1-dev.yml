@@ -5,9 +5,10 @@
 # Honest constraints (recorded, not hidden):
 #   - ubuntu-latest = 4 vCPU / 16 GB / 14 GB SSD (public repo), far below the
 #     32c/128G baseline -> RESOURCE_PARTIAL is printed; "full-quota" is NOT claimed.
-#   - the prewarmed image is 18.95G uncompressed (measured 2026-11-30), exceeding
-#     the 14G SSD; a pull/OOM failure is a REAL failure, recorded with run id +
-#     df output. We do NOT fall back to a cold build (plan §3.4) and never fake a green.
+#   - the prewarmed image is 12.04G uncompressed (slimmed 2026-11-30; 18.95G was
+#     pre-slim history) and is pinned by digest below for reproducibility; a
+#     pull/OOM failure is a REAL failure, recorded with run id + df output. We do
+#     NOT fall back to a cold build (plan §3.4) and never fake a green.
 #   - no --skip-build, no --allow-partial, no self-hosted, M0 workflow paths untouched.
 name: M1 dev platform (four-step E2E)
 
@@ -53,6 +54,10 @@ jobs:
     needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # Pinned by digest (M1.3 F6): m1.2 is a mutable tag; D-09 evidence binds to
+    # this exact manifest. Verified present on GHCR 2026-12-01; do not swap silently.
+    env:
+      PREWARM_IMAGE: ghcr.io/zeek-zhao/yp-distro/m1-prewarm@sha256:2af79497c290adc3e981e559013e7948e1ca6ecb87e8fee93e375df3742d6f58
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -79,13 +84,13 @@ jobs:
       - name: Pull prewarmed image (NO cold-build fallback)
         run: |
           set -o pipefail
-          echo "PULL target ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2"
+          echo "PULL target $PREWARM_IMAGE"
           df -h /var/lib/docker 2>/dev/null || df -h /
-          if ! docker pull ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2; then
+          if ! docker pull "$PREWARM_IMAGE"; then
             echo "PREWARM_PULL_FAIL: no fallback to cold build (plan §3.4); E2E job fails honestly"
             exit 1
           fi
-          docker image inspect ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2 \
+          docker image inspect "$PREWARM_IMAGE" \
             --format 'PREWARM_IMAGE_BYTES={{.Size}}'
           df -h /var/lib/docker 2>/dev/null || df -h /
 
@@ -94,7 +99,7 @@ jobs:
           # git archive -> only tracked files; never copy ignored sstate/cache-work (F6).
           rm -rf /tmp/repo-stage && mkdir -p /tmp/repo-stage
           git archive HEAD | tar -x -C /tmp/repo-stage
-          docker create --name yp-e2e ghcr.io/zeek-zhao/yp-distro/m1-prewarm:m1.2 sleep infinity >/dev/null
+          docker create --name yp-e2e "$PREWARM_IMAGE" sleep infinity >/dev/null
           docker start yp-e2e >/dev/null
           docker cp /tmp/repo-stage/. yp-e2e:/work/repo/
           # /work/repo and /work/e2e are created root-owned in the image; docker cp

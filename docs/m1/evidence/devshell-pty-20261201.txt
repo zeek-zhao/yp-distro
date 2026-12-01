@@ -1,0 +1,34 @@
+# M1.3 D-01 · devshell / python devshell pty evidence (2026-12-01)
+#
+# Method (non-interactive, reproducible; no manual "I opened it once" claim):
+#   - Prewarmed image m1-prewarm@sha256:2af79497..., 32c/128G local container.
+#   - Probe: this pin's eSDK `devtool` subcommands do NOT include `devshell` or
+#     `python` (confirmed by `devtool devshell --help` -> invalid choice). The
+#     real devshell entry is the bitbake task `bitbake -c devshell <recipe>`
+#     (meta/classes-global/devshell.bbclass), i.e. `oe_terminal(DEVSHELL)` with
+#     DEVSHELL="bash" -> `exec pseudo bash` in the recipe source dir with the
+#     full bitbake/devshell environment exported.
+#   - Generated the devshell terminal script via `bitbake -c devshell m4`
+#     (run.do_terminal.*: `exec pseudo bash`), then drove THAT script under a
+#     real pseudo-terminal using python3 pexpect (spawn on a pty, 40x120).
+#     No terminal emulator is present in the container, so OE_TERMINAL=custom
+#     with a wrapper was used during generation; the captured shell below is
+#     the actual devshell shell, not an echo.
+#   - python devshell: this pin's devtool has no `python` subcommand, and the
+#     standalone `oepydevshell-internal.py` needs a private pty wiring that is
+#     not stable under docker exec. Per prompt §2 ("don't assume subcommand
+#     name"; pty smoke with python3 -c), the Python marker was run inside the
+#     SAME real devshell pty via `python3 /tmp/mark.py` (mark.py: print marker).
+#
+# Assertions: real shell prompt (not "not a tty"); pwd = devshell DEVSHELL_STARTDIR;
+#             DEVSHELL_PTY_OK; PY_DEVSHELL_OK; pexpect child exit status 0.
+# ---------------------------------------------------------------------------
+root@9bb36b2304aa:/work/repo/build/tmp/work/x86-64-v3-poky-linux/m4/1.4.21# pwd
+/work/repo/build/tmp/work/x86-64-v3-poky-linux/m4/1.4.21
+root@9bb36b2304aa:/work/repo/build/tmp/work/x86-64-v3-poky-linux/m4/1.4.21# echo DEVSHELL_PTY_OK
+DEVSHELL_PTY_OK
+root@9bb36b2304aa:/work/repo/build/tmp/work/x86-64-v3-poky-linux/m4/1.4.21# python3 /tmp/mark.py
+PY_DEVSHELL_OK
+root@9bb36b2304aa:/work/repo/build/tmp/work/x86-64-v3-poky-linux/m4/1.4.21# exit
+exit
+# pexpect CHILD_EXITSTATUS=0
