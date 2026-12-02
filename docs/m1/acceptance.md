@@ -184,7 +184,9 @@
 | `46668456062` | push | `24dcac3` | success | **success** | success | check-layer job `142716854030`：`PREWARM_IMAGE_BYTES=9661460343`（digest pin 拉取）；`CHECK_LAYER_OK positive=PARTIAL negative=PASS`、`core_ok=7/7`；`CHECK_LAYER_CI_NEGATIVE negative_control=REJECTED reason=[test_readme FAIL (README removed)]`；**`CHECK_LAYER_CI_OK positive=PARTIAL negative_control=REJECTED`** |
 | `46668524068` | `workflow_dispatch negative_control=true` | `24dcac3` | success | **failure（预期）** | success | check-layer job `142717117020`：`NEGATIVE_CONTROL_INJECTED removed=meta-yp-distro/README`；`CASE test_readme -> FAIL`、`CORE_FAIL case=test_readme`；**`CHECK_LAYER_CI_FAIL positive check failed rc=1 core_ok=6/7 fail_cases=[test_readme]`**——job 失败并指出用例/位置，满足 PRD「层引入不合规写法时 CI 失败并指出位置」；此 fail 是预期负向证据，不冒充 green |
 
-**S9.2 D-02 决策（人类，2026-12-01）**：用户明确选择 **B（继续修 / 换 pin）**。根因依旧：`ide_sdk.py` 存在，但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return`，eSDK installer 下故意不注册 `ide-sdk`，`--help` rc=2（`IDE_SDK_UNAVAILABLE`）。按 YP-M1-AI-004 §3「选 B 先开设计评审，不直接改」，本轮**不 hack 包装器、不换 pin、不写实现**，另开 D-02 B 路径设计评审（`docs/m1/reviews/DES-D02-ide-sdk-pin.md`）。D-02 仍为部分通过，`DEV-M1-002` 保留。
+**S9.2 D-02 决策（人类，2026-12-01）**：用户明确选择 **B（继续修 / 换 pin）**。根因依旧：`ide_sdk.py` 存在，但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return`，eSDK installer 下故意不注册 `ide-sdk`，`--help` rc=2（`IDE_SDK_UNAVAILABLE`）。按 YP-M1-AI-004 §3「选 B 先开设计评审，不直接改」，本轮**不 hack 包装器、不换 pin、不写实现**，另开 D-02 B 路径设计评审（`docs/m1/reviews/DES-D02-ide-sdk-pin.md`）。
+
+**B1 只读预研（2026-12-01，人类随后指定）**：只读拉取上游 scarthgap/styhead/wrynose/master 四分支的 `ide_sdk.py`，`register_commands()` **全部保留** `if context.fixed_setup: return`（注释逐字一致："This would be possible. But it is not implemented."），master 活跃维护至 2026-10-05 仍未移除，GitHub 无移除该限制的 issue。**结论：换任何现有 pin 都不能让 eSDK 下注册 ide-sdk，B1 出局**（证据见 `DES-D02-ide-sdk-pin.md` §8）。B 路径只剩 B2（非 fixed-setup SDK 形态，需人类裁定是否接受口径变更）；若 B2 也不批，D-02 只能回到 A（接受偏离）。D-02 仍为部分通过，`DEV-M1-002` 保留；不打 m1.4、不启 M2。
 
 **D 组结论（M1.4）**：D-01/03/04/05/06/08/09 通过（D-08 按 PRD 进 CI 实证通过）；D-02 部分通过（人类选 B，待设计评审与后续 pin 验证）；D-07 P2 不阻断。**不写「M1 全 P1 通过」。**
 
