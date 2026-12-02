@@ -3,10 +3,10 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M2-PLAN-001 |
-| 版本 | v0.1（立项计划，仅文档，不含内核代码） |
+| 版本 | v0.2（立项计划 + M2.0 五项决策记录；仅文档，不含内核代码） |
 | 基线 | `m1.4`（commit `c95257e`）；M2 代码分支从 `m1.4` 拉 `feat-m2-*`，本轮不创建 |
 | 来源 | PRD《yp-wrynose 发行版产品需求文档 v0.1》K 组；链接 `https://my.feishu.cn/docx/PA8kdIhZsoziwvxq3GVcNiVT6mh` |
-| 状态 | 立项待评审（只交付计划；不写内核代码、不改 M1 tag、不建 M2 代码分支） |
+| 状态 | M2.0 决策已记录（2026-12-02，人类拍板 5 项；仍只交付计划、不写内核代码、不改 M1 tag、不建 M2 代码分支） |
 | 责任人 | zeek.zhao |
 
 ## 0. 需求原文来源与可信度声明（重要）
@@ -17,7 +17,7 @@
 - `docs/ai/m1.4-d08-ci-prompt.md` §5：`K-01 三层 fragment、K-02 metadata 目录规范、K-03 dev-kernel edition、K-04 目标机编译模块、K-05 module recipe 模板、K-06 模块签名 P2、K-07 devtool 改内核、K-08 配置差异 P2、K-09 内核冒烟`
 - 本轮 `docs/ai/m1.4-close-m2-plan-prompt.md` §3.2 的 Stage 拆分（M2.0~M2.5）给出 K 组到 Stage 的建议归属。
 
-**PRD 正文访问受限（诚实记录）**：本轮用 WebFetch 读取飞书 PRD 仅返回开头「本轮结论 / 背景与问题」两节，**未取得 K 组正文**；直接抓页面为 SPA 空壳，飞书 API 返回 `{"code":5,"msg":"Login Required"}`。因此下表「需求原文」列填的是**仓库 prompt 转录的条目标题**，不是 PRD 逐字原文；完整验收判据原文标 `UNVERIFIED（PRD K 组正文未取到）`，待有权限的人在 M2.0 评审时补全。本计划不凭记忆编造 K 编号或判据原文，不把转录标题冒充 PRD 原文。
+**PRD 正文访问受限（诚实记录）**：本轮用 WebFetch 读取飞书 PRD 仅返回开头「本轮结论 / 背景与问题」三节，**未取得 K 组正文**；直接抓页面为 SPA 空壳，飞书 API 返回 `{"code":5,"msg":"Login Required"}`；无头 Chromium 渲染（`--virtual-time-budget=20000`）仍停在 §3 登录墙前，DOM 只有「本轮结论 / 背景 / 产品定位开头」，无 K-01~K-09。共尝试 **WebFetch×2、curl、飞书 API、无头 Chromium 四种方式均失败**。因此下表「需求原文」列填的是**仓库 prompt 转录的条目标题**，不是 PRD 逐字原文；完整验收判据原文标 `UNVERIFIED（PRD K 组正文未取到）`，待有权限的人提供。本计划不凭记忆编造 K 编号或判据原文，不把转录标题冒充 PRD 原文。（人类 2026-12-02 决策①：据此执行，K 编号/标题以仓库 prompt 转录为准，逐字原文保持 `UNVERIFIED`。）
 
 ## 1. 范围
 
@@ -28,17 +28,17 @@
 
 ## 2. 需求映射表（K-01~K-09）
 
-> 「需求原文」列为仓库 prompt 转录标题（见 §0）；「验收判据」列为**计划建议判据**，非 PRD 原文，待 M2.0 评审确认。证据形式均为计划产出物，本轮尚未产生。
+> 「需求原文」列为仓库 prompt 转录标题（见 §0）；「验收判据」列为**计划建议判据**，非 PRD 原文（保持 `UNVERIFIED`）。证据形式均为计划产出物，本轮尚未产生。以下括号中的「决策②③④⑤」为 2026-12-02 人类已拍板项，已落入对应判据。
 
 | 编号 | 需求原文（仓库 prompt 转录） | 建议验收判据（可执行/可复现/有日志标记） | 计划 Stage | 证据形式 | 优先级 |
 |---|---|---|---|---|---|
-| K-01 | 三层 fragment | 定义三层 fragment（发行版基线层 / 调试能力层 / 目标机层）目录与叠加顺序；两次 `kas dump` 叠加同一组 fragment 结果 diff 为空 → `FRAGMENT_STACK_STABLE`；每层至少 1 个真实 `.cfg`/`.scc` 且其配置经 `kernel_configcheck` 无 `unmet` → `FRAGMENT_CONFIG_OK` | M2.1 | `kas` dump 输出 + diff 日志 + kernel configcheck 日志 | P1 |
+| K-01 | 三层 fragment | **决策②（Yocto 官方定义）**：三层采用 yocto-kernel-cache 的 `cfg/`（通用配置层）+ `features/`（功能层）+ `bsp/`（板级层），经 `KERNEL_FEATURES` / `KERNEL_CONFIG_FRAGMENTS` 叠加（依据 `docs.yoctoproject.org/kernel-dev/advanced.html` §3「Working with Advanced Metadata」）。`cfg/`+`features/`+`bsp/` 各有真实 `.cfg`/`.scc`；两次 `kas dump` 叠加同一组 fragment 结果 diff 为空 → `FRAGMENT_STACK_STABLE`；配置经 `kernel_configcheck` 无 `unmet` → `FRAGMENT_CONFIG_OK`；叠加顺序文档化 | M2.1 | `kas` dump 输出 + diff 日志 + kernel configcheck 日志 | P1 |
 | K-02 | metadata 目录规范（metadata 目录规范） | kernel metadata 目录有明确 schema（fragment 命名、layer 挂点、`KERNEL_CONFIG_FRAGMENTS` 入口）；`yocto-check-layer` 对新增 kernel metadata 目录正向通过 → `KERNEL_METADATA_CHECK_LAYER_OK`；目录规范写入文档且可被脚本校验 → `METADATA_SCHEMA_OK` | M2.1 | 目录规范文档 + check-layer 正向日志 + 校验脚本输出 | P1 |
 | K-03 | dev-kernel edition | `kas/editions/dev-kernel.yml` 从占位升级为真实 target / image / kernel recipe 挂点；`kas dump kas/yp.yml:editions/dev-kernel.yml` 可解析且两次 diff 空 → `DEV_KERNEL_EDITION_OK`；`bitbake <dev-kernel-image>` 构建 rc=0 且产出含 kernel headers + 工具链 → `DEV_KERNEL_IMAGE_OK` | M2.2 | kas dump/diff 日志 + bitbake 构建日志 + 镜像清单 | P1 |
-| K-04 | 目标机编译模块 | 在 dev-kernel 目标机上按文档步骤交叉编译一个示例外模块并 `.ko` 产出，目标机 `insmod`/`rmmod` 成功 → `TARGET_MODULE_LOAD_OK`；负向（错误符号/错架构）失败并指出原因 → `TARGET_MODULE_NEG_OK` | M2.2 | 模块编译 + 目标机加载日志、`.ko` 产物路径 | P1 |
+| K-04 | 目标机编译模块 | **决策③**：目标机沿用 `qemux86-64`（M1 已验证，不引入真实 BSP）。在该目标机上按文档步骤交叉编译一个示例外模块并 `.ko` 产出，目标机 `insmod`/`rmmod` 成功 → `TARGET_MODULE_LOAD_OK`；负向（错误符号/错架构）失败并指出原因 → `TARGET_MODULE_NEG_OK` | M2.2 | 模块编译 + 目标机加载日志、`.ko` 产物路径 | P1 |
 | K-05 | module recipe 模板（module recipe 模板） | 提供可复制的 module recipe 模板（含 `SRC_URI`、`inherit module`、`S`/`B`、依赖 kernel headers）；用模板从零生成一个新模块 recipe 并构建 rc=0 → `MODULE_TEMPLATE_BUILD_OK`；模板有 README 说明接入 dev-kernel edition 的步骤 | M2.2 | 模板文件 + README + 生成 recipe 的构建日志 | P1 |
 | K-06 | 模块签名（P2） | 模块签名密钥生成与托管流程文档化（密钥不入库）；开启签名后目标机 `modinfo` 可见签名且未签名模块被拒绝 → `MODULE_SIGN_OK` + `MODULE_SIGN_NEG_OK`；密钥泄露路径与轮换流程写明 | M2.4 | 签名配置 + modinfo 日志 + 负向拒绝日志 + 密钥管理文档 | P2（不阻断） |
-| K-07 | devtool 改内核 | 用 `devtool modify linux-yocto`（或项目选定内核 recipe）拿到可编辑源码树，改动一个 fragment/配置项后重新构建并经 configcheck → `DEVTOOL_KERNEL_MODIFY_OK`；改动可回退、工作树干净 → `DEVTOOL_KERNEL_CLEAN_OK` | M2.3 | devtool 命令序列日志 + diff + 重建/configcheck 日志 | P1 |
+| K-07 | devtool 改内核 | **决策④**：内核 recipe 用 `linux-yocto`（不自建独立 recipe），bbappend/fragment 挂点围绕 linux-yocto 设计。用 `devtool modify linux-yocto` 拿到可编辑源码树，改动一个 fragment/配置项后重新构建并经 configcheck → `DEVTOOL_KERNEL_MODIFY_OK`；改动可回退、工作树干净 → `DEVTOOL_KERNEL_CLEAN_OK` | M2.3 | devtool 命令序列日志 + diff + 重建/configcheck 日志 | P1 |
 | K-08 | 配置差异（P2） | 给出 dev-kernel 与 prod 内核 `.config` 差异报告（逐项 diff + 来源说明）；差异项可追溯到具体 fragment → `CONFIG_DIFF_TRACE_OK`；prod 无调试/签名豁免项残留的负向检查 → `CONFIG_DIFF_NEG_OK` | M2.3 | `.config` diff 产物 + 追溯表 + 负向日志 | P2（不阻断） |
 | K-09 | 内核冒烟 | 在 CI 中跑内核冒烟：目标机启动到 login prompt、内核版本与预期 fragment 生效、`dmesg` 无致命错误 → `KERNEL_SMOKE_OK`；`m1-dev.yml`（或 M2 新 workflow）新增 `kernel-smoke` job，正常 run green、注入坏 fragment 的负向 run 按预期 fail 并指出位置 → `KERNEL_SMOKE_CI_OK` + `KERNEL_SMOKE_CI_NEG_OK` | M2.5 | 目标机启动日志 + CI run id/job 日志 | P1 |
 
@@ -116,12 +116,14 @@
 - 不伪造 CI/tag/日志；未验证写 `UNVERIFIED`；不把本地证据写成 CI 证据。
 - 提交身份只用 `zeek.zhao <zeek.zhao@foxmail.com>`，不允许 AI 署名。
 
-## 8. 待人类确认的决策点（M2.0 前置）
+## 8. M2.0 决策记录（2026-12-02 人类拍板，已落实）
 
-1. **PRD K 组原文补全**：飞书 PRD 正文需登录、本轮不可访问（§0）。请提供 K-01~K-09 的逐字原文与验收判据，或授权有权限的方式抓取；在此之前判据均为建议稿。
-2. **三层 fragment 的确切定义**：计划暂按「发行版基线层 / 调试能力层 / 目标机层」理解 K-01 的"三层"，请确认或修正命名与叠加顺序。
-3. **目标机形态**：dev-kernel 目标机是继续用 `qemux86-64`（M1 已验证），还是引入真实 BSP？当前 `dev-kernel.yml` 注明"无 BSP"。
-4. **内核 recipe 选择**：devtool 改内核用 `linux-yocto` 还是项目自建独立内核 recipe（K-03/K-07）？影响 bbappend 与 fragment 挂点设计。
-5. **K-06 模块签名与 K-08 配置差异均为 P2**：是否同意两者不阻断 M2 出口、只如实标注？以及签名密钥的生成/托管方案由谁负责。
+| # | 决策点 | 人类决定 | 落实位置 |
+|---|---|---|---|
+| ① | PRD K 组原文 | **抓取网上内容决定**：已用 WebFetch×2 / curl / 飞书 API / 无头 Chromium 四种方式尽力抓取，均受登录墙限制未取到 K 组正文。**K 编号与标题以仓库人类 prompt 转录为准；逐字原文与判据原文保持 `UNVERIFIED`，不编造**；后续有权限时补全 | §0、§2 表头 |
+| ② | 三层 fragment 定义 | **按 Yocto 官方定义**：`cfg/`（通用配置）+ `features/`（功能）+ `bsp/`（板级）三层，经 `KERNEL_FEATURES` / `KERNEL_CONFIG_FRAGMENTS` 叠加（依据 Yocto 官方 kernel-dev §3 文档） | §2 K-01、K-02 |
+| ③ | 目标机形态 | **沿用 `qemux86-64`**（M1 已验证），不引入真实 BSP | §2 K-04、§3 现状盘点 |
+| ④ | 内核 recipe | **用 `linux-yocto`**，不自建独立内核 recipe；bbappend/fragment 挂点围绕 linux-yocto | §2 K-03/K-07、§3 |
+| ⑤ | K-06/K-08 P2 口径 | **同意**两者为 P2、不阻断 M2 出口，只如实标注；签名密钥不入库、CI 用 secret 注入，生成/轮换/吊销流程文档化 | §2 K-06/K-08、§6 风险表 |
 
-> 上述任一决策未定前，M2 只保持"立项计划"状态；不打 M2 tag、不建代码分支、不写内核代码。
+> 五项决策已拍板并记录，M2.0 出口判据（计划 v0.2 + 决策记录）达成。但本轮仍**只交付计划**：不打 M2 tag、不建 `feat-m2-*` 代码分支、不改 `kas/`、不写内核代码；待人类另行明确"启动 M2 实现"后再进入 M2.1。
