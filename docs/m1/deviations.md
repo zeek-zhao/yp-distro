@@ -22,7 +22,7 @@
 > | 偏离 | 当前状态 | 依据 |
 > |---|---|---|
 > | DEV-M1-001 | **Closed（m1.3）**：`recipetool` 子项已补证（M1.2 build env `--help`/`create` rc=0），devshell/python devshell 子项 M1.3 真 pty 补证通过（`DEVSHELL_PTY_OK`/`PY_DEVSHELL_OK`/rc=0） | 本文件 M1.2 说明；traceability D-01；evidence/devshell-pty-20261201.txt；acceptance §10 |
-> | DEV-M1-002 | **Open / Partially（保留；M1.4 人类 2026-12-01 选 B「继续修/换 pin」，非接受偏离）**：根因确凿——`ide_sdk.py` 在 eSDK 存在，但本 pin 上游 `register_commands()` `if context.fixed_setup: return` 使 eSDK 下故意不注册（bootstrapping 未实现）；`--help` rc=2。按 YP-M1-AI-004 §3 选 B：先开设计评审、不直接改、不打 m1.4、不启 M2；**B1 只读预研（2026-12-01）确认上游 scarthgap/styhead/wrynose/master 全部仍保留 fixed_setup 守卫，换 pin 无效→B1 出局**，剩 B2 待人类裁定口径或回退 A | M1.3 §3 根因调查与 evidence/ide-sdk-20261201.txt；acceptance §10/§11；设计评审 `reviews/DES-D02-ide-sdk-pin.md` §8 |
+> | DEV-M1-002 | **Closed（A 接受偏离，2026-12-02；D-02 仍记部分通过）**：根因确凿——`ide_sdk.py` 在 eSDK 存在，但本 pin 上游 `register_commands()` `if context.fixed_setup: return` 使 eSDK 下故意不注册（bootstrapping 未实现）；`--help` rc=2。B1 只读预研确认上游 scarthgap/styhead/wrynose/master 全部仍保留守卫，换 pin 无效；B2 需改 PRD「eSDK 内可用」口径，人类未采纳。人类 2026-12-02 选 **A 接受偏离**：不再换 pin、不做 B2 替代、不打上游补丁；M1 以 1 项已接受偏离收口，不写全 P1 | M1.3 §3 根因调查与 evidence/ide-sdk-20261201.txt；acceptance §10/§11/§12；设计评审 `reviews/DES-D02-ide-sdk-pin.md` §8 |
 > | DEV-M1-003 | **Closed（m1.2）** | D-09 连续 3 次 CI green、四步真跑；RV-M1-S7 §3.3b、acceptance §9 |
 > | DEV-M1-004 | **Closed（m1.2）** | GHCR_PAT + 12.04G 瘦身镜像解决 403/14G；RV-M1-S7 §3.3b、acceptance §9 |
 >

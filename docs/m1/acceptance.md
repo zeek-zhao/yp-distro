@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 文档编号 | YP-M1-REC-001 |
-| 版本 | v1.5（M1.4 D-08 进 CI 收口版：D-08 按 PRD「层自检进 CI」重新判定并通过——正常 CI run `46668456062` check-layer 实证 `CHECK_LAYER_CI_OK positive=PARTIAL negative_control=REJECTED`，负向注入 run `46668524068` check-layer 按预期 failure 并指出 `test_readme`；D-02 经人类 2026-12-01 决定选 B「继续修/换 pin」，先开设计评审、不打 m1.4、不启 M2；见 §11。基于 v1.4 M1.3 收口） |
-| 状态 | M1.4 in-progress（D-08 进 CI 已实证通过；D-02 人类选 B 继续修→D-02 无最终结论→按 YP-M1-AI-004 §4 **不打 m1.4 tag**、不启 M2。D-01/03/04/05/06/08/09 通过；D-02 部分通过待 B 路径设计评审；D-07 P2 不阻断。D-09 三次 CI green `46407896191`/`46407906639`/`46410225982`、四步真跑 `FOUR_STEP_OK steps=1,2,3,4` 来自 CI 日志。**不写"M1 全 P1 通过"**） |
+| 版本 | v1.6（M1.4 收口版：D-08 已按 PRD「层自检进 CI」实证通过；D-02 经人类 2026-12-02 改选 **A 接受偏离**，`DEV-M1-002` 关闭但 D-02 仍记部分通过；M1 以「1 项已接受偏离」收口，不写全 P1；见 §12。基于 v1.5） |
+| 状态 | M1.4 可发布（D-01/03/04/05/06/08/09 通过；D-02 部分通过，人类接受偏离 A；D-07 P2 不阻断；D-08 CI run `46668456062` green、负向 `46668524068` 按预期 fail；待打 `m1.4` tag、`release-m1` 快进后 M2 立项。**不写“M1 全 P1 通过”**） |
 | 责任人 | zeek.zhao |
 | 生效日期 | 2026-11-28 |
 | 上游 | `docs/m1/plan.md`（YP-M1-PLAN-001）§5 验收矩阵、§7；基线 `m0.1.3` |
@@ -18,7 +18,7 @@
 | 需求 | 验收判据（plan §5） | 真实证据（RV 小节 / 产物） | 结论 |
 |---|---|---|---|
 | **D-01** 宿主 SDK + 目标镜像开发工具 | PRD D-01 全列项：`devtool/recipetool/devshell/python devshell/quilt` + 目标 `gdbserver/perf/strace/trace-cmd` | 已验：`DEVTOOL_SMOKE_OK`（S2）、目标工具全命中（S1）、宿主 `quilt --version`=0.69（m1.1 实测）；**M1.2 补证**：`recipetool` 在 `oe-init-build-env` build 环境下 `--help` rc=0、`create hello.c` rc=0（DEV-M1-001 根因=eSDK 裸 shell 未初始化 build env）；**M1.3 补证**：devshell/python devshell 用真 pty 非交互 smoke 通过——本 pin eSDK `devtool` 无 `devshell`/`python` 子命令，真实入口为 `bitbake -c devshell m4`（`exec pseudo bash`，recipe 源码目录 + 完整 devshell 环境），pexpect 真 pty 得真实 shell 提示、`pwd`=DEVSHELL_STARTDIR、`DEVSHELL_PTY_OK`、`python3 /tmp/mark.py`→`PY_DEVSHELL_OK`、rc=0（证据 `docs/m1/evidence/devshell-pty-20261201.txt`） | 通过（v1.4；recipetool + devshell/python devshell 子项均补证） |
-| **D-02** eSDK 可安装/交叉编译 | `populate_sdk_ext` 产物、SDK 安装、宿主机 cross 编译、`devtool ide-sdk` 可用 | 已验：`populate_sdk_ext` BUILD_RC=0、SDK 安装、交叉 gcc 编译 yp-demo（S2）；**M1.3 根因确凿**：`ide-sdk` 仍 `IDE_SDK_UNAVAILABLE`（rc=2 invalid choice）——`ide_sdk.py` 存在于 eSDK（非裁剪/非 PYTHONPATH 问题），但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return`，eSDK 下故意不注册该子命令（bootstrapping 未实现，见 `docs/m1/evidence/ide-sdk-20261201.txt`）；按 prompt §3.2 情形3 保留偏离，不 hack、不把 add/modify/build 写成 ide-sdk 通过 | 部分通过（DEV-M1-002 保留；ide-sdk 本 pin 上游不提供） |
+| **D-02** eSDK 可安装/交叉编译 | `populate_sdk_ext` 产物、SDK 安装、宿主机 cross 编译、`devtool ide-sdk` 可用 | 已验：`populate_sdk_ext` BUILD_RC=0、SDK 安装、交叉 gcc 编译 yp-demo（S2）；**M1.3 根因确凿**：`ide-sdk` 仍 `IDE_SDK_UNAVAILABLE`（rc=2 invalid choice）——`ide_sdk.py` 存在于 eSDK（非裁剪/非 PYTHONPATH 问题），但本 pin 上游 `register_commands()` 首行 `if context.fixed_setup: return`，eSDK 下故意不注册该子命令（bootstrapping 未实现，见 `docs/m1/evidence/ide-sdk-20261201.txt`）；按 prompt §3.2 情形3 保留偏离，不 hack、不把 add/modify/build 写成 ide-sdk 通过 | 部分通过（DEV-M1-002 于 2026-12-02 经人类选 A 接受偏离关闭；ide-sdk 本 pin 上游不提供） |
 | **D-03** deploy-target 一条命令 | `deploy-target.sh` 一条命令，目标机 marker 生效 | RV-M1-S3 §3.3：`DEPLOY_OK target=root@127.0.0.1 port=2222`、目标机 `YP_DEMO_MARKER`、`TARGET_MARKER_OK`；负向（坏 binary/坏 target）非 0 | 通过 |
 | **D-04** 三包组 + dev/prod 对照 | 三包组存在；dev 有工具、prod 无调试工具残留 | RV-M1-S1 §3：`packagegroup-yp-{base,devtools,kernel-tools}.bb`、`yp-image-dev`/`yp-image-prod`；dev 带 gdbserver/perf/strace/trace-cmd、prod `grep` 无残留；dev sstate 独立 `/work/sstate/dev` | 通过 |
 | **D-05** 调试链路（a/b/c） | gdbserver 远程断点命中；gdb 定位源码行；debuginfod/minidebuginfo 有证据 | 三段全通过：a/b 见 RV-M1-S3 §3.4（`GDB_BREAKPOINT_HIT`、`SOURCE_LINE_OK`）；c 见 RV-M1-S3E §3（`DBG_NOSYM_NEG`、`MINIDEBUGINFO_OK`、`DEBUGINFOD_FIND_OK`、`DEBUGINFOD_LINE_OK`、服务日志 `GET /buildid/<bid>/debuginfo 200`）；证据 `docs/m1/evidence/debuginfod-minidebuginfo-20261128.txt` | 通过 |
@@ -191,3 +191,26 @@
 **D 组结论（M1.4）**：D-01/03/04/05/06/08/09 通过（D-08 按 PRD 进 CI 实证通过）；D-02 部分通过（人类选 B，待设计评审与后续 pin 验证）；D-07 P2 不阻断。**不写「M1 全 P1 通过」。**
 
 **发布口径（按 YP-M1-AI-004 §4）**：D-02 未取得最终结论（既不通过、也非「人类接受偏离」，而是继续修），**不打 `m1.4` tag**、`release-m1` 停在 `m1.3`（`f960e8c`）、`m1.0`~`m1.3` 全不动、**不启动 M2**。代码改动已落在 `feat-m1.4-d08-ci`（`24dcac3`），待 D-02 B 路径有结论后再决定发布。
+
+> 注：以上 §11 的“D-02 选 B、待 B 路径结论、暂不打 m1.4”为 2026-12-01 中间状态；2026-12-02 人类改选 A，最终口径以 §12 为准。
+
+## 12. M1.4 最终决策：D-02 选 A（接受偏离）并收口（2026-12-02）
+
+> 本节覆盖 §11 末尾“待 B 路径结论”的临时口径。人类在 B1 出局、B2 需改 PRD 口径后，明确改选 **A：接受偏离**。
+
+**决策**：D-02 的 `devtool ide-sdk` 子项按本 pin 上游 `fixed_setup` 限制**接受为已批准偏离**，不再换 pin、不做 B2 的“build 环境替代”、不打上游私有补丁。`DEV-M1-002` 关闭（Closed by accepted deviation），D-02 结论仍为**部分通过**，不得写成通过。
+
+**批准与范围**：
+
+- 批准人：zeek.zhao；日期：2026-12-02。
+- 接受内容：本 pin 的 eSDK installer 下 `devtool ide-sdk` 不注册（`ide_sdk.py::register_commands()` 的 `if context.fixed_setup: return`），`--help` rc=2；D-02 的 eSDK 产出、安装、宿主机 cross 编译、部署仍按已验证据成立。
+- 不接受：伪造 `ide-sdk` 可用、hack 包装器、把 `devtool add/modify/build` 冒充 `ide-sdk`、改历史 tag。
+- 复核条件：若上游未来移除 `fixed_setup` 守卫，或项目换到支持该子命令的 SDK 形态，补 `devtool ide-sdk --help` rc=0 + 一次最小 IDE 集成证据后再升级 D-02。
+
+**M1.4 发布口径（A 路径）**：
+
+- 打 `m1.4` annotated tag，message 必须写：`D-08 check-layer CI green (46668456062; negative-control 46668524068 expected fail)`；`D-02 accepted deviation A (DEV-M1-002 closed; ide-sdk unavailable in this pin's eSDK)`；`NOT all P1 passed`。
+- `release-m1` 快进到 `m1.4`，不 force；`m1.0`~`m1.3` 全不动。
+- M2 从 `m1.4` 拉，先写 `docs/m2/plan.md`，不直接写内核代码。
+
+**D 组结论（M1.4 final）**：D-01/03/04/05/06/08/09 通过；D-02 部分通过（A 接受偏离）；D-07 P2 不阻断。M1 以 **1 项已接受偏离** 收口，不写“全 P1 通过”。
